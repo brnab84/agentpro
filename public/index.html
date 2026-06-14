@@ -3098,7 +3098,7 @@ window.onerror = function(msg, src, line) {
 
 // ── Global constants ──────────────────────────────────────────────────────────
 const API         = window.location.origin;
-const APP_VERSION = '3.34.0'; // fallback; authoritative value fetched from /api/version
+const APP_VERSION = '3.35.0'; // fallback; authoritative value fetched from /api/version
 
 // Status color/label maps — single source of truth, used across campaigns/funnels/channels
 const CAMPAIGN_STATUS_COLORS = { draft:'bg-gray-100 text-gray-600', sending:'bg-blue-100 text-blue-700', sent:'bg-green-100 text-green-700', failed:'bg-red-100 text-red-700' };
@@ -8126,8 +8126,9 @@ async function sendHelpBot() {
     _helpHistory.push({ role: 'assistant', content: r.reply });
     // If the assistant created/updated data, refresh the relevant views.
     if (r.changed) {
-      if (typeof loadLeads === 'function')  { try { loadLeads(); } catch {} }
-      if (typeof initAgenda === 'function') { try { initAgenda(); } catch {} }
+      if (typeof loadLeads === 'function')      { try { loadLeads(); } catch {} }
+      if (typeof initAgenda === 'function')     { try { initAgenda(); } catch {} }
+      if (typeof loadProperties === 'function') { try { loadProperties(); } catch {} }
     }
   } catch (err) {
     typing.textContent = 'Disculpá, no pude responder ahora. ' + (err.message || '');

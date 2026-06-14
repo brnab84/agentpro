@@ -7,6 +7,9 @@ import { Lead } from '../../models/Lead.js';
 import { escapeRegex } from '../../utils/escapeRegex.js';
 import * as leadsService from '../leads/leads.service.js';
 import * as apptService from '../appointments/appointments.service.js';
+import * as propsService from '../properties/properties.service.js';
+import { togglePropertyPublished } from '../portal/portal.service.js';
+import { Property } from '../../models/Property.js';
 import { createCalendarEvent } from '../google/google.service.js';
 
 // Help assistant: answers user questions about how to use AgentPro, grounded in
@@ -27,6 +30,8 @@ const MAX_HISTORY = 12;
 const MAX_TOOL_ROUNDS = 5;
 const LEAD_STAGES = ['new', 'qualified', 'visit', 'closed', 'lost'];
 const STAGE_ES = { new: 'nuevo', qualified: 'calificado', visit: 'visita', closed: 'cerrado', lost: 'perdido' };
+const PROP_OPERATIONS = ['sale', 'rent'];
+const PROP_TYPES = ['house', 'apartment', 'land', 'commercial', 'office', 'warehouse'];
 
 function buildSystemPrompt() {
   let nowStr = '';
@@ -48,11 +53,13 @@ Reglas generales:
 Acciones (herramientas):
 - Leads: crear (create_lead), buscar (search_leads), cambiar etapa (update_lead_stage).
 - Visitas: agendar una cita con un lead (schedule_appointment), que la sube a Google Calendar si está conectado.
-- ANTES de crear/modificar/agendar, CONFIRMÁ mostrando los datos exactos (ej: "Voy a agendar visita con Ana Gómez el viernes 19/6 a las 16:00. ¿Confirmás?"). Recién cuando diga que sí, llamá a la herramienta.
-- Para buscar (search_leads) NO hace falta confirmar.
-- Si faltan datos obligatorios (nombre del lead para crearlo; lead y fecha/hora para agendar), pedilos antes.
-- Para agendar necesitás identificar el lead: si no tenés su id, buscalo por nombre con search_leads (o pasá lead_name y el sistema lo busca).
-- Las etapas válidas son: nuevo (new), calificado (qualified), visita (visit), cerrado (closed), perdido (lost).
+- Propiedades: crear (create_property), buscar (search_properties) y publicar/despublicar en el portal (set_property_published).
+- ANTES de crear/modificar/agendar/publicar, CONFIRMÁ mostrando los datos exactos (ej: "Voy a publicar 'Depto 2 amb en Palermo' en el portal. ¿Confirmás?"). Recién cuando diga que sí, llamá a la herramienta.
+- Para buscar (search_leads / search_properties) NO hace falta confirmar.
+- Si faltan datos obligatorios (nombre del lead; lead y fecha/hora para agendar; título para una propiedad), pedilos antes.
+- Para publicar una propiedad necesitás su id: si no lo tenés, buscala con search_properties.
+- Etapas de lead: nuevo (new), calificado (qualified), visita (visit), cerrado (closed), perdido (lost).
+- Propiedad — operación: sale (venta) | rent (alquiler). Tipo: house (casa) | apartment (departamento) | land (terreno) | commercial (local/comercial) | office (oficina) | warehouse (depósito). Traducí lo que diga el usuario a esos valores.
 - Después de ejecutar una acción, confirmá en lenguaje natural lo que hiciste.
 
 === GUÍA DE AGENTPRO ===
@@ -112,6 +119,52 @@ const TOOLS = [
         notes:        { type: 'string', description: 'Nota o motivo de la visita' },
       },
       required: ['datetime'],
+    },
+  },
+  {
+    name: 'create_property',
+    description: 'Crea una propiedad en el inventario. Confirmá con el usuario antes de llamar. Si el usuario pide publicarla, pasá publish=true.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        title:       { type: 'string', description: 'Título de la propiedad (obligatorio)' },
+        price:       { type: 'number', description: 'Precio en números' },
+        currency:    { type: 'string', description: 'Moneda, ej USD o COP (por defecto USD)' },
+        operation:   { type: 'string', enum: PROP_OPERATIONS, description: 'sale (venta) o rent (alquiler)' },
+        type:        { type: 'string', enum: PROP_TYPES, description: 'Tipo de propiedad' },
+        zone:        { type: 'string', description: 'Zona / barrio' },
+        address:     { type: 'string', description: 'Dirección' },
+        beds:        { type: 'number', description: 'Ambientes / dormitorios' },
+        baths:       { type: 'number', description: 'Baños' },
+        area:        { type: 'number', description: 'Superficie en m²' },
+        description: { type: 'string', description: 'Descripción' },
+        publish:     { type: 'boolean', description: 'Si true, la publica en el portal al crearla' },
+      },
+      required: ['title'],
+    },
+  },
+  {
+    name: 'search_properties',
+    description: 'Busca propiedades del inventario por texto (título/zona/dirección) y/o operación/tipo. No requiere confirmación.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        query:     { type: 'string', description: 'Texto a buscar en título, zona o dirección' },
+        operation: { type: 'string', enum: PROP_OPERATIONS },
+        type:      { type: 'string', enum: PROP_TYPES },
+      },
+    },
+  },
+  {
+    name: 'set_property_published',
+    description: 'Publica o despublica una propiedad en el portal público. Necesitás el property_id (buscalo con search_properties). Confirmá antes de llamar.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        property_id: { type: 'string', description: 'ID de la propiedad' },
+        published:   { type: 'boolean', description: 'true para publicar, false para quitar del portal' },
+      },
+      required: ['property_id', 'published'],
     },
   },
 ];
@@ -195,6 +248,62 @@ async function executeTool(name, input, ctx) {
     }
 
     return { ok: true, id: String(appt._id), lead: lead.name, datetime: when.toISOString(), calendar };
+  }
+
+  if (name === 'create_property') {
+    if (!input?.title?.trim()) return { error: 'Falta el título de la propiedad' };
+    const data = { title: input.title.trim() };
+    if (input.zone)        data.zone = String(input.zone).trim();
+    if (input.address)     data.address = String(input.address).trim();
+    if (input.description) data.description = String(input.description).trim();
+    if (input.currency)    data.currency = String(input.currency).trim().toUpperCase().slice(0, 4);
+    if (PROP_OPERATIONS.includes(input.operation)) data.operation = input.operation;
+    if (PROP_TYPES.includes(input.type)) data.type = input.type;
+    for (const k of ['price', 'beds', 'baths', 'area']) {
+      if (Number.isFinite(Number(input[k]))) data[k] = Number(input[k]);
+    }
+    try {
+      const prop = await propsService.create(tenantId, data);
+      let published = false;
+      if (input.publish) {
+        await togglePropertyPublished(tenantId, prop._id, true);
+        published = true;
+      }
+      ctx.changed = true;
+      return { ok: true, id: String(prop._id), title: prop.title, published };
+    } catch (err) {
+      return { error: err.message };
+    }
+  }
+
+  if (name === 'search_properties') {
+    const query = { tenantId };
+    if (PROP_OPERATIONS.includes(input?.operation)) query.operation = input.operation;
+    if (PROP_TYPES.includes(input?.type)) query.type = input.type;
+    if (input?.query?.trim()) {
+      const rx = new RegExp(escapeRegex(input.query.trim()), 'i');
+      query.$or = [{ title: rx }, { zone: rx }, { address: rx }];
+    }
+    const props = await Property.find(query).sort({ createdAt: -1 }).limit(10)
+      .select('title zone price currency operation type publishedOnPortal');
+    return {
+      count: props.length,
+      properties: props.map(p => ({
+        id: String(p._id), title: p.title, zone: p.zone || '', price: p.price || 0,
+        currency: p.currency || 'USD', operation: p.operation, type: p.type,
+        published: !!p.publishedOnPortal,
+      })),
+    };
+  }
+
+  if (name === 'set_property_published') {
+    try {
+      const r = await togglePropertyPublished(tenantId, input.property_id, !!input.published);
+      ctx.changed = true;
+      return { ok: true, id: String(r._id), published: r.publishedOnPortal };
+    } catch {
+      return { error: 'No encontré esa propiedad en tu cuenta' };
+    }
   }
 
   return { error: 'Herramienta desconocida' };

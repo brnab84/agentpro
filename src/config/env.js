@@ -7,7 +7,7 @@ for (const key of required) {
   if (!process.env[key]) throw new Error(`Missing env var: ${key}`);
 }
 
-export const APP_VERSION = '3.34.0'; // feat: AI assistant tool use (Fase 2) — schedule appointments + push to Google Calendar
+export const APP_VERSION = '3.35.0'; // feat: AI assistant tool use (Fase 3) — create/search/publish properties from chat
 
 export const env = {
   port:                 Number(process.env.PORT) || 3000,

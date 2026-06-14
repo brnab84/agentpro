@@ -153,6 +153,7 @@ Tu página pública para mostrar propiedades, con su propio link.
 - Antes de **crear o modificar** te pide confirmación (te muestra los datos y esperás tu "sí"). Buscar no requiere confirmación.
 - Etapas válidas: nuevo, calificado, visita, cerrado, perdido. Las acciones siempre quedan dentro de tu cuenta.
 - También **agenda visitas**: "agendá una visita con Ana Gómez el viernes a las 16hs". Crea la cita en tu Agenda y, si tenés **Google Calendar conectado** (Equipo → Google Calendar), la sube también al calendario. Si no está conectado, igual queda en el CRM. Asume zona horaria de Colombia (UTC-05:00) salvo que aclares otra.
+- Y maneja **propiedades**: "creá una propiedad: Depto 2 amb en Palermo, 120000 USD, alquiler" y "publicá esa propiedad en el portal" (o "buscá mis propiedades en Palermo"). Crear y publicar piden confirmación; buscar no.
 
 ### Importar propiedades por CSV (carga masiva)
 - En **Propiedades**, botón **"Importar CSV"** (al lado de "Nueva Propiedad").
