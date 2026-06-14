@@ -152,6 +152,7 @@ Tu página pública para mostrar propiedades, con su propio link.
 - Ejemplos: "agregá un lead Juan Pérez, teléfono 3001234567, busca alquiler en Cali", "buscá los leads en etapa visita", "pasá a Juan Pérez a calificado".
 - Antes de **crear o modificar** te pide confirmación (te muestra los datos y esperás tu "sí"). Buscar no requiere confirmación.
 - Etapas válidas: nuevo, calificado, visita, cerrado, perdido. Las acciones siempre quedan dentro de tu cuenta.
+- También **agenda visitas**: "agendá una visita con Ana Gómez el viernes a las 16hs". Crea la cita en tu Agenda y, si tenés **Google Calendar conectado** (Equipo → Google Calendar), la sube también al calendario. Si no está conectado, igual queda en el CRM. Asume zona horaria de Colombia (UTC-05:00) salvo que aclares otra.
 
 ### Importar propiedades por CSV (carga masiva)
 - En **Propiedades**, botón **"Importar CSV"** (al lado de "Nueva Propiedad").

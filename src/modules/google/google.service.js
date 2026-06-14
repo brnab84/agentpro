@@ -99,6 +99,24 @@ async function getAuthedCalendar(tenantId) {
   return google.calendar({ version: 'v3', auth: oauth2 });
 }
 
+/** Create a single Google Calendar event. Returns {eventId, link}. Throws if Calendar isn't connected. */
+export async function createCalendarEvent(tenantId, { summary, description = '', startISO, durationMin = 60, timeZone = 'America/Bogota' }) {
+  const calendar = await getAuthedCalendar(tenantId);
+  const start = new Date(startISO);
+  if (isNaN(start.getTime())) throw new AppError('Fecha/hora inválida', 400);
+  const end = new Date(start.getTime() + (Number(durationMin) || 60) * 60 * 1000);
+  const { data } = await calendar.events.insert({
+    calendarId: 'primary',
+    requestBody: {
+      summary: summary || 'Visita inmobiliaria',
+      description,
+      start: { dateTime: start.toISOString(), timeZone },
+      end:   { dateTime: end.toISOString(),   timeZone },
+    },
+  });
+  return { eventId: data.id, link: data.htmlLink };
+}
+
 export async function syncAppointmentsToCalendar(tenantId, appointments) {
   const calendar = await getAuthedCalendar(tenantId);
   const results = [];

@@ -6,6 +6,8 @@ import { AppError } from '../../utils/AppError.js';
 import { Lead } from '../../models/Lead.js';
 import { escapeRegex } from '../../utils/escapeRegex.js';
 import * as leadsService from '../leads/leads.service.js';
+import * as apptService from '../appointments/appointments.service.js';
+import { createCalendarEvent } from '../google/google.service.js';
 
 // Help assistant: answers user questions about how to use AgentPro, grounded in
 // the knowledge base markdown (loaded once and cached), and can take actions on
@@ -27,7 +29,15 @@ const LEAD_STAGES = ['new', 'qualified', 'visit', 'closed', 'lost'];
 const STAGE_ES = { new: 'nuevo', qualified: 'calificado', visit: 'visita', closed: 'cerrado', lost: 'perdido' };
 
 function buildSystemPrompt() {
-  return `Sos el asistente de AgentPro, un CRM inmobiliario. Ayudás al usuario a usar la app y además podés EJECUTAR acciones sobre sus leads usando las herramientas disponibles.
+  let nowStr = '';
+  try { nowStr = new Date().toLocaleString('es-CO', { timeZone: 'America/Bogota', dateStyle: 'full', timeStyle: 'short' }); }
+  catch { nowStr = new Date().toISOString(); }
+
+  return `Sos el asistente de AgentPro, un CRM inmobiliario. Ayudás al usuario a usar la app y además podés EJECUTAR acciones (leads y visitas) usando las herramientas disponibles.
+
+Contexto temporal:
+- Ahora es: ${nowStr}.
+- Asumí la zona horaria de Colombia (UTC-05:00) salvo que el usuario indique otra. Cuando agendes, pasá la fecha/hora en ISO 8601 con offset, ej: 2026-06-19T16:00:00-05:00. Resolvé expresiones como "mañana", "el viernes 16hs" a esa fecha/hora concreta.
 
 Reglas generales:
 - Respondé SIEMPRE en español rioplatense, amable y concreto.
@@ -36,10 +46,12 @@ Reglas generales:
 - Nunca pidas ni manejes contraseñas, tarjetas ni datos sensibles.
 
 Acciones (herramientas):
-- Podés crear leads (create_lead), buscarlos (search_leads) y cambiarles la etapa (update_lead_stage).
-- ANTES de crear o modificar algo, CONFIRMÁ con el usuario mostrando los datos exactos (ej: "Voy a crear el lead Juan Pérez, tel 3001234567. ¿Confirmás?"). Recién cuando responda que sí, llamá a la herramienta.
+- Leads: crear (create_lead), buscar (search_leads), cambiar etapa (update_lead_stage).
+- Visitas: agendar una cita con un lead (schedule_appointment), que la sube a Google Calendar si está conectado.
+- ANTES de crear/modificar/agendar, CONFIRMÁ mostrando los datos exactos (ej: "Voy a agendar visita con Ana Gómez el viernes 19/6 a las 16:00. ¿Confirmás?"). Recién cuando diga que sí, llamá a la herramienta.
 - Para buscar (search_leads) NO hace falta confirmar.
-- Si faltan datos obligatorios (el nombre para crear un lead), pedilos antes.
+- Si faltan datos obligatorios (nombre del lead para crearlo; lead y fecha/hora para agendar), pedilos antes.
+- Para agendar necesitás identificar el lead: si no tenés su id, buscalo por nombre con search_leads (o pasá lead_name y el sistema lo busca).
 - Las etapas válidas son: nuevo (new), calificado (qualified), visita (visit), cerrado (closed), perdido (lost).
 - Después de ejecutar una acción, confirmá en lenguaje natural lo que hiciste.
 
@@ -87,6 +99,21 @@ const TOOLS = [
       required: ['lead_id', 'stage'],
     },
   },
+  {
+    name: 'schedule_appointment',
+    description: 'Agenda una visita/cita con un lead y la sube a Google Calendar (si está conectado). Confirmá con el usuario antes de llamar.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        lead_id:      { type: 'string', description: 'ID del lead (si lo tenés de search_leads)' },
+        lead_name:    { type: 'string', description: 'Nombre del lead si no tenés el id; se buscará en la cuenta' },
+        datetime:     { type: 'string', description: 'Fecha y hora en ISO 8601 con offset, ej: 2026-06-19T16:00:00-05:00' },
+        duration_min: { type: 'number', description: 'Duración en minutos (por defecto 60)' },
+        notes:        { type: 'string', description: 'Nota o motivo de la visita' },
+      },
+      required: ['datetime'],
+    },
+  },
 ];
 
 /** Execute a tool call scoped to the authenticated tenant. Never trusts ids from text for scoping. */
@@ -130,6 +157,44 @@ async function executeTool(name, input, ctx) {
     } catch {
       return { error: 'No encontré ese lead en tu cuenta' };
     }
+  }
+
+  if (name === 'schedule_appointment') {
+    // Resolve the lead (scoped to tenant).
+    let lead = null;
+    if (input?.lead_id) lead = await Lead.findOne({ _id: input.lead_id, tenantId }).select('name');
+    if (!lead && input?.lead_name?.trim()) {
+      const rx = new RegExp(escapeRegex(input.lead_name.trim()), 'i');
+      const found = await Lead.find({ tenantId, name: rx }).limit(5).select('name');
+      if (found.length === 1) lead = found[0];
+      else if (found.length === 0) return { error: `No encontré un lead llamado "${input.lead_name}". Crealo primero o revisá el nombre.` };
+      else return { error: `Hay varios leads que coinciden con "${input.lead_name}": ${found.map(f => f.name).join(', ')}. Decime cuál (o su id).` };
+    }
+    if (!lead) return { error: 'Necesito saber con qué lead es la visita (nombre o id).' };
+
+    const when = new Date(input.datetime);
+    if (isNaN(when.getTime())) return { error: 'La fecha/hora no es válida.' };
+
+    const appt = await apptService.create(tenantId, { leadId: lead._id, datetime: when });
+    ctx.changed = true;
+
+    // Best-effort: push to Google Calendar if connected.
+    let calendar;
+    try {
+      const ev = await createCalendarEvent(tenantId, {
+        summary: `Visita: ${lead.name}`,
+        description: input.notes || '',
+        startISO: input.datetime,
+        durationMin: Number(input.duration_min) || 60,
+      });
+      appt.calendarSyncId = ev.eventId;
+      await appt.save();
+      calendar = { synced: true };
+    } catch (err) {
+      calendar = { synced: false, reason: /no conectado/i.test(err.message) ? 'calendar_not_connected' : 'error' };
+    }
+
+    return { ok: true, id: String(appt._id), lead: lead.name, datetime: when.toISOString(), calendar };
   }
 
   return { error: 'Herramienta desconocida' };
