@@ -3098,7 +3098,7 @@ window.onerror = function(msg, src, line) {
 
 // ── Global constants ──────────────────────────────────────────────────────────
 const API         = window.location.origin;
-const APP_VERSION = '3.35.0'; // fallback; authoritative value fetched from /api/version
+const APP_VERSION = '3.35.1'; // fallback; authoritative value fetched from /api/version
 
 // Status color/label maps — single source of truth, used across campaigns/funnels/channels
 const CAMPAIGN_STATUS_COLORS = { draft:'bg-gray-100 text-gray-600', sending:'bg-blue-100 text-blue-700', sent:'bg-green-100 text-green-700', failed:'bg-red-100 text-red-700' };
@@ -3824,7 +3824,7 @@ async function loadLeadMatches(leadId) {
     }
     countEl.textContent = `${matches.length} encontradas`;
     container.innerHTML = matches.map(m => {
-      const score = m.matchScore ? Math.round(m.matchScore * 100) : '—';
+      const score = (m.matchScore != null) ? Math.max(0, Math.min(100, Math.round(m.matchScore))) : '—';
       return `<div class="flex items-center gap-3 p-2.5 rounded-lg" style="background:var(--surface-2);border:1px solid var(--border)">
         <div class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style="background:#F0FDF4">
           <span style="font-size:14px">🏠</span>

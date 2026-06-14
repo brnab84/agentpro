@@ -1,8 +1,8 @@
 import { AppError } from '../../utils/AppError.js';
 import { Appointment } from '../../models/Appointment.js';
 
-export const list = (tenantId) =>
-  Appointment.find({ tenantId })
+export const list = (tenantId, filter = {}) =>
+  Appointment.find({ tenantId, ...filter })
     .populate('leadId', 'name contact')
     .populate('propertyId', 'title zone')
     .sort({ datetime: 1 });

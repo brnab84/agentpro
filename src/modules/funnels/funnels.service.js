@@ -79,9 +79,10 @@ export const findRunningExecution = (tenantId, externalId) =>
   FunnelExecution.findOne({ tenantId, externalId, status: 'running' }).populate('funnelId');
 
 export const listExecutions = async (tenantId, query = {}) => {
-  const { status, limit = 100 } = query;
+  const { status, leadId, limit = 100 } = query;
   const filter = { tenantId };
   if (status) filter.status = status;
+  if (leadId && /^[a-f0-9]{24}$/i.test(leadId)) filter.leadId = leadId;
 
   const executions = await FunnelExecution.find(filter)
     .populate('leadId', 'name contact stage')
