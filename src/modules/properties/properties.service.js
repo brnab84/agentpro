@@ -5,7 +5,7 @@ import { escapeRegex } from '../../utils/escapeRegex.js';
 
 // ── Import de-duplication ─────────────────────────────────────────────────────
 /** Pull a stable listing id from a source URL (FincaRaíz vp…, ML MLA…, or a long number). */
-function listingIdFromUrl(url) {
+export function listingIdFromUrl(url) {
   const m = String(url || '').match(/vp\d{4,}|ML[A-Z]\d{4,}|\d{6,}/i);
   return m ? m[0] : '';
 }
@@ -72,7 +72,7 @@ const num = (v) => {
 const splitList = (v) => String(v || '').split(/[;|\n]+/).map(s => s.trim()).filter(Boolean);
 
 /** Map one CSV row (already keyed by our field names) to a Property payload. */
-function mapBulkRow(row) {
+export function mapBulkRow(row) {
   const title = String(row.title || '').trim();
   if (!title) return null;
   const out = { title };

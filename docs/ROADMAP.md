@@ -51,13 +51,12 @@ Objetivo: que en el CRM le digas "creá un lead Juan Pérez tel 300..." o "agend
 - [ ] **Verificar el CSP en navegador** (que CRM/portal/mapa/pagos carguen ok tras el deploy).
 
 ## 🧪 QA / Testing
-- [ ] **Agente QA por release** (pedido): un agente que en cada release pruebe todo y verifique que no se rompió nada. Plan:
-  - **Qué cubre**: (1) smoke de arranque (`createApp()` bootea sin errores de import); (2) salud de endpoints clave (auth login/me, leads CRUD, properties CRUD + import CSV/bulk, portal listing/property, assistant `/ask` con y sin tools, billing/webhooks responden); (3) flujos críticos end-to-end (registro→login→crear lead→agendar→crear/publicar propiedad→ver portal); (4) chequeo de versión bumpeada en `env.js` y `index.html`; (5) lint/`node --check` de archivos tocados; (6) regresiones conocidas (match % ≤100, actividad filtrada por leadId, dedup de import, toggle "Activo" del portal).
-  - **Cómo**: definir un subagente de Claude Code (`.claude/agents/qa.md`) con un checklist + scripts; correrlo contra una instancia local con Mongo de prueba (o `MONGO_URI` dummy para el smoke) y/o contra el deploy de Railway leyendo `/api/version` y endpoints públicos.
-  - **Entregable**: reporte por release (✅/❌ por área) + lista de regresiones. Idealmente, primero crear una **suite mínima automatizada** (abajo) para que el agente la ejecute en vez de improvisar.
-- [ ] **Suite mínima automatizada** (base para el agente QA): tests de servicios puros (matching score 0-100, CSV parse/dedup, SSRF guard, listingIdFromUrl) + smoke de boot. Sin esto, el QA es manual.
+- [x] **Agente QA por release** (v3.36.0): `.claude/agents/qa.md` (invocá "corré el QA"). Corre la suite, smoke de arranque, chequea bump de versión, health-check del deploy (`npm run healthcheck <URL>`) y recorre `docs/QA-CHECKLIST.md`; entrega reporte PASS/FAIL.
+- [x] **Suite mínima automatizada** (v3.36.0): `test/` con `npm test` (boot, matching 0-100, parseo/dedup de import, SSRF). 11 tests verdes.
+- [ ] (Opcional) E2E con DB de prueba + CI en GitHub Actions (hoy: QA manual a pedido + health-check de solo-lectura al deploy).
+- [ ] (Mantenimiento) Cada feature nueva: sumar 1 test en `test/` + 1 línea en `docs/QA-CHECKLIST.md`.
 
 ## 🧹 Deuda técnica
 - [ ] **Refactor de `public/index.html`** (~7.000 líneas) en módulos. Diferido: estructural, necesita pruebas en navegador (no es seguridad).
-- [ ] Tests automatizados (no hay suite hoy).
+- [ ] Ampliar cobertura de tests (hoy: suite mínima en `test/`).
 - [ ] **Exportar propiedades a CSV** (no existe): botón simétrico al "Importar CSV" para bajar el inventario a una planilla.
