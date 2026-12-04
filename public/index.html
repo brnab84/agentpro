@@ -2117,6 +2117,56 @@
               <button type="submit" class="gradient-bg text-white text-sm font-medium px-5 py-2.5 rounded-lg hover:opacity-90 transition">Guardar</button>
             </form>
           </div>
+
+          <!-- Verificación de visitantes -->
+          <div class="card p-6 max-w-xl mt-6">
+            <div class="flex items-center gap-3 mb-2">
+              <div class="w-10 h-10 rounded-xl flex items-center justify-center" style="background:#ECFDF5">
+                <svg class="w-6 h-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+              </div>
+              <div>
+                <p class="font-semibold text-gray-900">Verificación de visitantes</p>
+                <p class="text-xs text-gray-400">Score de confiabilidad antes de confirmar una visita</p>
+              </div>
+            </div>
+            <div class="rounded-lg p-3 mb-4 text-xs" style="background:#ECFDF5;border:1px solid #A7F3D0;color:#065f46">
+              Es de <b>uso interno del equipo</b>. El visitante solo entrega nombre y cédula y <b>nunca recibe</b> el resultado. La cédula se guarda cifrada; en el panel se ve enmascarada. Cumplí con la Ley 81 de 2019 usando el texto de consentimiento.
+            </div>
+            <form id="verifConfigForm" class="space-y-4">
+              <label class="flex items-center gap-2 text-sm text-gray-700">
+                <input id="verifCfgEnabled" type="checkbox" class="rounded border-gray-300" />
+                Activar verificación de visitantes
+              </label>
+              <div>
+                <label class="text-xs text-gray-500 font-medium">Score mínimo para confirmar (0–100)</label>
+                <input id="verifCfgMinScore" type="number" min="0" max="100" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm mt-1 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              </div>
+              <label class="flex items-center gap-2 text-sm text-gray-700">
+                <input id="verifCfgBlock" type="checkbox" class="rounded border-gray-300" />
+                Bloquear confirmación bajo el mínimo (requiere override con motivo)
+              </label>
+              <label class="flex items-center gap-2 text-sm text-gray-700">
+                <input id="verifCfgNotify" type="checkbox" class="rounded border-gray-300" />
+                Avisar por email al agente en nivel amarillo/rojo
+              </label>
+              <div>
+                <label class="text-xs text-gray-500 font-medium">Texto de consentimiento (se le muestra al pedir la cédula)</label>
+                <textarea id="verifCfgConsent" rows="3" maxlength="1000" placeholder="Para coordinar tu visita necesito tu nombre completo y cédula. Los usamos para validar la cita según nuestra política de privacidad." class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm mt-1 focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+              </div>
+              <div class="pt-2 border-t border-gray-100">
+                <label class="flex items-center gap-2 text-sm text-gray-700">
+                  <input id="verifCfgWebEnabled" type="checkbox" class="rounded border-gray-300" />
+                  Habilitar "Buscar en prensa" (búsqueda web paga por uso)
+                </label>
+                <div class="mt-2">
+                  <label class="text-xs text-gray-500 font-medium">Cupo mensual de búsquedas en prensa</label>
+                  <input id="verifCfgWebQuota" type="number" min="0" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm mt-1 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                </div>
+              </div>
+              <div id="verifConfigSaveMsg" class="hidden text-sm text-green-600 font-medium">✓ Verificación guardada</div>
+              <button type="submit" class="gradient-bg text-white text-sm font-medium px-5 py-2.5 rounded-lg hover:opacity-90 transition">Guardar</button>
+            </form>
+          </div>
         </div>
       </div>
 
@@ -3138,7 +3188,7 @@ window.onerror = function(msg, src, line) {
 
 // ── Global constants ──────────────────────────────────────────────────────────
 const API         = window.location.origin;
-const APP_VERSION = '3.43.0'; // fallback; authoritative value fetched from /api/version
+const APP_VERSION = '3.44.0'; // fallback; authoritative value fetched from /api/version
 
 // Status color/label maps — single source of truth, used across campaigns/funnels/channels
 const CAMPAIGN_STATUS_COLORS = { draft:'bg-gray-100 text-gray-600', sending:'bg-blue-100 text-blue-700', sent:'bg-green-100 text-green-700', failed:'bg-red-100 text-red-700' };
@@ -5399,6 +5449,14 @@ async function loadTeam() {
       document.getElementById('cfgInstaId').value = tenant.channels?.instagramPageId || '';
       document.getElementById('cfgLeadPageId').value = tenant.leadAds?.pageId || '';
       document.getElementById('cfgLeadToken').value  = tenant.leadAds?.pageToken || '';
+      const v = tenant.verification || {};
+      document.getElementById('verifCfgEnabled').checked = !!v.enabled;
+      document.getElementById('verifCfgMinScore').value = (v.minScoreToConfirm ?? 40);
+      document.getElementById('verifCfgBlock').checked = !!v.blockBelowMin;
+      document.getElementById('verifCfgNotify').checked = v.notifyEmail !== false;
+      document.getElementById('verifCfgConsent').value = v.consentText || '';
+      document.getElementById('verifCfgWebEnabled').checked = !!(v.webSearch?.enabled);
+      document.getElementById('verifCfgWebQuota').value = (v.webSearch?.monthlyQuota ?? 20);
     } catch {}
     // Lead Ads webhook URL for Meta config
     const wh = document.getElementById('leadWebhookUrl');
@@ -5489,6 +5547,30 @@ document.getElementById('leadAdsForm').onsubmit = async (e) => {
       leadAdsPageToken: document.getElementById('cfgLeadToken').value.trim(),
     });
     showToast('Captación de leads configurada');
+    msg.classList.remove('hidden');
+    setTimeout(() => msg.classList.add('hidden'), 3000);
+  } catch(err) { showToast(err.message, 'error'); }
+};
+
+document.getElementById('verifConfigForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const msg = document.getElementById('verifConfigSaveMsg');
+  msg.classList.add('hidden');
+  try {
+    await api('PATCH', '/api/users/channels', {
+      verification: {
+        enabled: document.getElementById('verifCfgEnabled').checked,
+        minScoreToConfirm: Number(document.getElementById('verifCfgMinScore').value) || 0,
+        blockBelowMin: document.getElementById('verifCfgBlock').checked,
+        notifyEmail: document.getElementById('verifCfgNotify').checked,
+        consentText: document.getElementById('verifCfgConsent').value.trim(),
+        webSearch: {
+          enabled: document.getElementById('verifCfgWebEnabled').checked,
+          monthlyQuota: Number(document.getElementById('verifCfgWebQuota').value) || 0,
+        },
+      },
+    });
+    showToast('Verificación guardada');
     msg.classList.remove('hidden');
     setTimeout(() => msg.classList.add('hidden'), 3000);
   } catch(err) { showToast(err.message, 'error'); }

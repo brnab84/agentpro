@@ -7,7 +7,7 @@ for (const key of required) {
   if (!process.env[key]) throw new Error(`Missing env var: ${key}`);
 }
 
-export const APP_VERSION = '3.43.0'; // feat: verificación — búsqueda en prensa (web search manual, paga) Fase 6
+export const APP_VERSION = '3.44.0'; // feat: verificación — toggle de configuración en el panel (owner)
 
 export const env = {
   port:                 Number(process.env.PORT) || 3000,
