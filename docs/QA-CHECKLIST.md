@@ -16,6 +16,8 @@ El agente QA (`.claude/agents/qa.md`) recorre esta lista en cada release. Marca 
 - [ ] **Portal "Activo"**: si está apagado, el portal muestra "no disponible" (404).
 - [ ] **Clonar estilo**: detecta colores y abre la vista previa antes de aplicar.
 - [ ] **Asistente con acciones**: crear/agendar/publicar piden confirmación y quedan scopeados al tenant.
+- [ ] **Verificación de visitantes — cédula**: con el tenant verificando, la cédula NO aparece en claro (ni en la conversación/DB, ni en la respuesta de la API, ni en la UI; solo `***-***-1234`). *(tests: crypto/cedula/score/confirm/redact)*
+- [ ] **Informe de verificación**: el panel escapa el texto del modelo/usuario (sin XSS) y "Confirmar visita" bajo el mínimo pide motivo si el bloqueo está activo. La búsqueda en prensa no cambia el score y respeta el cupo mensual.
 
 ## C. Flujos críticos (manual o E2E si hay DB de prueba)
 - [ ] Registro → login → `/api/auth/me`.

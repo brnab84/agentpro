@@ -7,7 +7,7 @@ for (const key of required) {
   if (!process.env[key]) throw new Error(`Missing env var: ${key}`);
 }
 
-export const APP_VERSION = '3.36.0'; // chore: QA agent + minimal test suite (node --test) + deploy healthcheck script
+export const APP_VERSION = '3.46.0'; // docs: verificación — cierre (ROADMAP + AYUDA-CRM + QA-CHECKLIST) Fase 7
 
 export const env = {
   port:                 Number(process.env.PORT) || 3000,
@@ -67,4 +67,15 @@ export const env = {
   // Property import — self-hosted headless Chromium (renders JS galleries)
   useHeadless:          process.env.USE_HEADLESS !== 'false', // on by default; needs system Chromium
   chromiumPath:         process.env.PUPPETEER_EXECUTABLE_PATH || '/usr/bin/chromium',
+
+  // Verificación de visitantes (trust score)
+  verificationEncKey:   process.env.VERIFICATION_ENC_KEY || '',  // 32 bytes en base64 (AES-256-GCM)
+  verificationHashKey:  process.env.VERIFICATION_HASH_KEY || '', // secreto para HMAC-SHA256
+  sanctionsRefreshCron: process.env.SANCTIONS_REFRESH_CRON || '0 5 * * *',
+  diditApiKey:          process.env.DIDIT_API_KEY || '',         // fase paga, opcional
+  // Listas de sanciones (Fase 2). Las URLs base redirigen a archivos firmados temporales;
+  // fetch sigue el redirect en runtime. Configurables por si cambian.
+  ofacSdnCsvUrl:        process.env.OFAC_SDN_CSV_URL || 'https://sanctionslistservice.ofac.treas.gov/api/download/sdn.csv',
+  unConsolidatedXmlUrl: process.env.UN_CONSOLIDATED_XML_URL || 'https://scsanctions.un.org/resources/xml/en/consolidated.xml',
+  interpolRedApiUrl:    process.env.INTERPOL_RED_API_URL || 'https://ws-public.interpol.int/notices/v1/red'
 };

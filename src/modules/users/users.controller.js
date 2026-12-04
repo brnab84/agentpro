@@ -3,7 +3,10 @@ import { AppError } from '../../utils/AppError.js';
 import * as service from './users.service.js';
 
 export const getChannels = asyncHandler(async (req, res) => {
-  res.json(await service.getChannelConfig(req.tenantId));
+  const cfg = await service.getChannelConfig(req.tenantId);
+  // Los agentes (no owner) solo necesitan el nombre del tenant; nunca el token de Meta ni los settings.
+  if (req.user.role !== 'owner') return res.json({ name: cfg.name });
+  res.json(cfg);
 });
 
 export const updateChannels = asyncHandler(async (req, res) => {

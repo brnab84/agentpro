@@ -3,6 +3,8 @@ import { Lead } from '../../models/Lead.js';
 import { Conversation } from '../../models/Conversation.js';
 import { generateChatbotReply } from '../ai/chatbot.service.js';
 import { qualifyFromText } from '../ai/ai.service.js';
+import { encrypt, hmac } from '../verification/crypto.js';
+import { findCedula, redactCedulas, last4 } from '../verification/cedula.js';
 
 // Finds or creates a lead for an incoming channel message.
 async function findOrCreateLead(tenantId, channel, externalId, displayName) {
@@ -42,8 +44,28 @@ function buildConversationText(messages) {
 export async function handleIncomingMessage({ tenantId, channel, externalId, displayName, text }) {
   const { lead, conv } = await findOrCreateLead(tenantId, channel, externalId, displayName);
 
-  // Store incoming message
-  conv.messages.push({ role: 'user', content: text });
+  const tenant = await Tenant.findById(tenantId).select('verification').lean();
+  const verifEnabled = !!tenant?.verification?.enabled;
+
+  // Con verificación activa el bot pide la cédula por chat. NUNCA se persiste en claro: si el
+  // mensaje trae una cédula válida, la guardamos cifrada en el lead y guardamos/usamos solo una
+  // versión redactada del texto (así no queda en la conversación, ni en la API, ni en la UI, ni
+  // en el contexto del modelo). La verificación usa luego la cédula cifrada del lead.
+  let msgText = text;
+  if (verifEnabled) {
+    const ced = findCedula(text);
+    if (ced) {
+      await Lead.findOneAndUpdate(
+        { _id: lead._id, tenantId },
+        { $set: { nationalIdEnc: encrypt(ced), nationalIdHash: hmac(ced), nationalIdLast4: last4(ced) } },
+        { runValidators: true },
+      ).catch((err) => console.error('[verification] no se pudo guardar la cédula del lead:', err?.message));
+    }
+    msgText = redactCedulas(text);
+  }
+
+  // Store incoming message (redactado si había cédula)
+  conv.messages.push({ role: 'user', content: msgText });
   conv.lastMessageAt = new Date();
 
   // If an agent took over the conversation, skip bot reply
@@ -52,8 +74,15 @@ export async function handleIncomingMessage({ tenantId, channel, externalId, dis
     return null;
   }
 
-  // Generate chatbot reply
-  const reply = await generateChatbotReply(conv.messages.slice(0, -1), text);
+  // Generate chatbot reply (tool use habilitado: puede agendar visitas con verificación).
+  // El tenantId/leadId van por ctx, nunca desde el texto del modelo. Al modelo le pasamos el
+  // texto ya redactado: nunca recibe la cédula en claro.
+  const reply = await generateChatbotReply(conv.messages.slice(0, -1), msgText, {
+    tenantId,
+    leadId: lead._id,
+    displayName: lead.name,
+    verification: tenant?.verification || {},
+  });
   conv.messages.push({ role: 'assistant', content: reply });
   await conv.save();
 

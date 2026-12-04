@@ -17,21 +17,35 @@ export async function inviteAgent(tenantId, { name, email, password }) {
 }
 
 export async function getChannelConfig(tenantId) {
-  const tenant = await Tenant.findById(tenantId).select('name channels leadAds');
+  const tenant = await Tenant.findById(tenantId).select('name channels leadAds verification');
   if (!tenant) throw new AppError('Tenant not found', 404);
   return tenant;
 }
 
-export async function updateChannelConfig(tenantId, { whatsappPhoneNumberId, instagramPageId, leadAdsPageId, leadAdsPageToken }) {
-  const update = {
-    'channels.whatsappPhoneNumberId': whatsappPhoneNumberId || '',
-    'channels.instagramPageId': instagramPageId || '',
-  };
+export async function updateChannelConfig(tenantId, { whatsappPhoneNumberId, instagramPageId, leadAdsPageId, leadAdsPageToken, verification }) {
+  const update = {};
+  // Solo tocar los canales cuando vienen en el body (un guardado solo-verificación no los pisa).
+  if (whatsappPhoneNumberId !== undefined) update['channels.whatsappPhoneNumberId'] = whatsappPhoneNumberId || '';
+  if (instagramPageId !== undefined)       update['channels.instagramPageId'] = instagramPageId || '';
   // Only update Lead Ads fields when provided (avoid wiping the token on partial saves)
   if (leadAdsPageId !== undefined)    update['leadAds.pageId'] = leadAdsPageId || '';
   if (leadAdsPageToken !== undefined) update['leadAds.pageToken'] = leadAdsPageToken || '';
 
-  const tenant = await Tenant.findByIdAndUpdate(tenantId, update, { new: true });
+  // Verificación de visitantes: solo los campos provistos (no se toca paidProviders ni allowedDomains acá).
+  if (verification && typeof verification === 'object') {
+    const v = verification;
+    if (v.enabled !== undefined)           update['verification.enabled'] = !!v.enabled;
+    if (v.minScoreToConfirm !== undefined) update['verification.minScoreToConfirm'] = Math.max(0, Math.min(100, Number(v.minScoreToConfirm) || 0));
+    if (v.blockBelowMin !== undefined)     update['verification.blockBelowMin'] = !!v.blockBelowMin;
+    if (v.notifyEmail !== undefined)       update['verification.notifyEmail'] = !!v.notifyEmail;
+    if (v.consentText !== undefined)       update['verification.consentText'] = String(v.consentText || '').slice(0, 1000);
+    if (v.webSearch && typeof v.webSearch === 'object') {
+      if (v.webSearch.enabled !== undefined)      update['verification.webSearch.enabled'] = !!v.webSearch.enabled;
+      if (v.webSearch.monthlyQuota !== undefined) update['verification.webSearch.monthlyQuota'] = Math.max(0, Number(v.webSearch.monthlyQuota) || 0);
+    }
+  }
+
+  const tenant = await Tenant.findByIdAndUpdate(tenantId, update, { new: true, runValidators: true });
   if (!tenant) throw new AppError('Tenant not found', 404);
   return tenant;
 }

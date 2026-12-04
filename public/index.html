@@ -125,6 +125,12 @@
     .appt-confirmed { background: #D1FAE5; color: #065f46; }
     .appt-cancelled { background: #FFE5E5; color: #C0392B; }
     .appt-done      { background: #F2F2F7; color: #6E6E73; }
+    .appt-pending_verification { background: #FEF3C7; color: #92400E; }
+    .appt-no_show   { background: #FDE2E1; color: #9B1C1C; }
+    .trust-green  { background: #D1FAE5; color: #065f46; }
+    .trust-yellow { background: #FEF3C7; color: #92400E; }
+    .trust-red    { background: #FEE2E2; color: #991B1B; }
+    .trust-pending{ background: #EEF2FF; color: #3730A3; }
 
     /* ── Filter chips ──────────────────────────────────────────────────────────── */
     .funnel-filter-btn, .camp-filter-btn {
@@ -2111,6 +2117,56 @@
               <button type="submit" class="gradient-bg text-white text-sm font-medium px-5 py-2.5 rounded-lg hover:opacity-90 transition">Guardar</button>
             </form>
           </div>
+
+          <!-- Verificación de visitantes -->
+          <div class="card p-6 max-w-xl mt-6">
+            <div class="flex items-center gap-3 mb-2">
+              <div class="w-10 h-10 rounded-xl flex items-center justify-center" style="background:#ECFDF5">
+                <svg class="w-6 h-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+              </div>
+              <div>
+                <p class="font-semibold text-gray-900">Verificación de visitantes</p>
+                <p class="text-xs text-gray-400">Score de confiabilidad antes de confirmar una visita</p>
+              </div>
+            </div>
+            <div class="rounded-lg p-3 mb-4 text-xs" style="background:#ECFDF5;border:1px solid #A7F3D0;color:#065f46">
+              Es de <b>uso interno del equipo</b>. El visitante solo entrega nombre y cédula y <b>nunca recibe</b> el resultado. La cédula se guarda cifrada; en el panel se ve enmascarada. Cumplí con la Ley 81 de 2019 usando el texto de consentimiento.
+            </div>
+            <form id="verifConfigForm" class="space-y-4">
+              <label class="flex items-center gap-2 text-sm text-gray-700">
+                <input id="verifCfgEnabled" type="checkbox" class="rounded border-gray-300" />
+                Activar verificación de visitantes
+              </label>
+              <div>
+                <label class="text-xs text-gray-500 font-medium">Score mínimo para confirmar (0–100)</label>
+                <input id="verifCfgMinScore" type="number" min="0" max="100" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm mt-1 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              </div>
+              <label class="flex items-center gap-2 text-sm text-gray-700">
+                <input id="verifCfgBlock" type="checkbox" class="rounded border-gray-300" />
+                Bloquear confirmación bajo el mínimo (requiere override con motivo)
+              </label>
+              <label class="flex items-center gap-2 text-sm text-gray-700">
+                <input id="verifCfgNotify" type="checkbox" class="rounded border-gray-300" />
+                Avisar por email al agente en nivel amarillo/rojo
+              </label>
+              <div>
+                <label class="text-xs text-gray-500 font-medium">Texto de consentimiento (se le muestra al pedir la cédula)</label>
+                <textarea id="verifCfgConsent" rows="3" maxlength="1000" placeholder="Para coordinar tu visita necesito tu nombre completo y cédula. Los usamos para validar la cita según nuestra política de privacidad." class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm mt-1 focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+              </div>
+              <div class="pt-2 border-t border-gray-100">
+                <label class="flex items-center gap-2 text-sm text-gray-700">
+                  <input id="verifCfgWebEnabled" type="checkbox" class="rounded border-gray-300" />
+                  Habilitar "Buscar en prensa" (búsqueda web paga por uso)
+                </label>
+                <div class="mt-2">
+                  <label class="text-xs text-gray-500 font-medium">Cupo mensual de búsquedas en prensa <span class="text-gray-300">(0 = desactivado)</span></label>
+                  <input id="verifCfgWebQuota" type="number" min="0" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm mt-1 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                </div>
+              </div>
+              <div id="verifConfigSaveMsg" class="hidden text-sm text-green-600 font-medium">✓ Verificación guardada</div>
+              <button type="submit" class="gradient-bg text-white text-sm font-medium px-5 py-2.5 rounded-lg hover:opacity-90 transition">Guardar</button>
+            </form>
+          </div>
         </div>
       </div>
 
@@ -2559,14 +2615,37 @@
           <input id="apptTime" type="time" required class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm mt-1 focus:outline-none focus:ring-2 focus:ring-blue-500" />
         </div>
       </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="text-xs text-gray-500 font-medium">Nombre completo</label>
+          <input id="apptFullName" type="text" placeholder="Nombre legal del visitante" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm mt-1 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <div>
+          <label class="text-xs text-gray-500 font-medium">Cédula (Panamá)</label>
+          <input id="apptNationalId" type="text" placeholder="8-123-456" autocomplete="off" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm mt-1 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          <p id="apptCedulaHint" class="text-[11px] text-gray-400 mt-1 hidden"></p>
+        </div>
+      </div>
       <div>
         <label class="text-xs text-gray-500 font-medium">Status</label>
         <select id="apptStatus" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm mt-1 focus:outline-none focus:ring-2 focus:ring-blue-500">
+          <option value="pending_verification">Verificando</option>
           <option value="scheduled">Programada</option>
-          <option value="confirmed">Confirmada</option>
           <option value="cancelled">Cancelada</option>
           <option value="done">Realizada</option>
+          <option value="no_show">No asistió</option>
         </select>
+      </div>
+      <!-- Bloque de verificación (solo al editar una cita ya verificada o en proceso) -->
+      <div id="apptVerifBlock" class="hidden rounded-lg border border-gray-200 bg-gray-50 p-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs text-gray-500 font-medium">Confiabilidad del visitante</span>
+          <span id="apptVerifBadge"></span>
+        </div>
+        <div class="flex gap-2 mt-2">
+          <button type="button" id="apptVerifViewBtn" class="text-xs border border-gray-300 text-gray-700 font-medium py-1.5 px-3 rounded-lg hover:bg-gray-100 transition hidden" onclick="openVerifReportFromAppt()">Ver informe</button>
+          <button type="button" id="apptVerifRunBtn" class="text-xs border border-blue-300 text-blue-700 font-medium py-1.5 px-3 rounded-lg hover:bg-blue-50 transition" onclick="runVerifForAppt()">Re-verificar</button>
+        </div>
       </div>
       <div class="flex gap-3 pt-2">
         <button type="submit" class="flex-1 gradient-bg text-white text-sm font-medium py-2.5 rounded-lg hover:opacity-90 transition">Guardar</button>
@@ -2574,6 +2653,17 @@
         <button type="button" onclick="closeApptModal()" class="flex-1 border border-gray-300 text-gray-700 text-sm font-medium py-2.5 rounded-lg hover:bg-gray-50 transition">Cancelar</button>
       </div>
     </form>
+  </div>
+</div>
+
+<!-- Verification Report Modal -->
+<div id="verifModal" class="modal-overlay hidden fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
+  <div class="card w-full max-w-lg p-6 fade-in max-h-[85vh] overflow-y-auto">
+    <div class="flex items-center justify-between mb-4">
+      <h3 class="text-lg font-semibold text-gray-900">Informe de verificación</h3>
+      <button onclick="closeVerifModal()" class="text-gray-400 hover:text-gray-600"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></button>
+    </div>
+    <div id="verifBody"><p class="text-sm text-gray-400">Cargando…</p></div>
   </div>
 </div>
 
@@ -3098,7 +3188,7 @@ window.onerror = function(msg, src, line) {
 
 // ── Global constants ──────────────────────────────────────────────────────────
 const API         = window.location.origin;
-const APP_VERSION = '3.36.0'; // fallback; authoritative value fetched from /api/version
+const APP_VERSION = '3.46.0'; // fallback; authoritative value fetched from /api/version
 
 // Status color/label maps — single source of truth, used across campaigns/funnels/channels
 const CAMPAIGN_STATUS_COLORS = { draft:'bg-gray-100 text-gray-600', sending:'bg-blue-100 text-blue-700', sent:'bg-green-100 text-green-700', failed:'bg-red-100 text-red-700' };
@@ -4013,7 +4103,10 @@ function showDayAppts(date) {
     return `<div class="border border-gray-200 rounded-lg p-3 hover:border-blue-300 transition cursor-pointer" onclick="openEditApptModal('${a._id}')">
       <div class="flex items-center justify-between mb-1">
         <span class="text-sm font-semibold text-gray-900">${t}</span>
-        <span class="text-xs px-2 py-0.5 rounded-full font-medium appt-${a.status}">${apptLabel(a.status)}</span>
+        <span class="flex items-center gap-1">
+          ${apptTrust(a)}
+          <span class="text-xs px-2 py-0.5 rounded-full font-medium appt-${a.status}">${apptLabel(a.status)}</span>
+        </span>
       </div>
       <p class="text-sm text-gray-700">${a.leadId?.name || '—'}</p>
       ${a.propertyId?.title ? `<p class="text-xs text-gray-400 mt-0.5">📍 ${a.propertyId.title}</p>` : ''}
@@ -4036,6 +4129,28 @@ async function loadPropOptions(selectedId) {
   sel.innerHTML = '<option value="">Sin propiedad específica</option>' + allProps.map(p => `<option value="${p._id}" ${p._id === selectedId ? 'selected' : ''}>${p.title}</option>`).join('');
 }
 
+let _apptVerif = { reportId: null, appointmentId: null };
+function setupApptVerifBlock(a) {
+  const block = document.getElementById('apptVerifBlock');
+  const hasVerif = a && (a.trustLevel || a.verificationId || a.status === 'pending_verification');
+  if (!hasVerif) { block.classList.add('hidden'); _apptVerif = { reportId: null, appointmentId: null }; return; }
+  block.classList.remove('hidden');
+  document.getElementById('apptVerifBadge').innerHTML = apptTrust(a);
+  _apptVerif.reportId = a.verificationId || null;
+  _apptVerif.appointmentId = a._id || null;
+  document.getElementById('apptVerifViewBtn').classList.toggle('hidden', !a.verificationId);
+}
+function fillApptVerifFields(leadId) {
+  const lead = (allLeads || []).find(l => l._id === leadId);
+  document.getElementById('apptFullName').value = lead?.fullName || '';
+  document.getElementById('apptNationalId').value = '';
+  const hint = document.getElementById('apptCedulaHint');
+  if (lead?.nationalIdLast4) {
+    hint.textContent = `Cédula guardada ***-***-${lead.nationalIdLast4} — dejá vacío para mantenerla`;
+    hint.classList.remove('hidden');
+  } else { hint.textContent = ''; hint.classList.add('hidden'); }
+}
+
 function openNewApptModal(preselectedLeadId) {
   document.getElementById('apptId').value = '';
   document.getElementById('apptModalTitle').textContent = 'Nueva Cita';
@@ -4046,6 +4161,8 @@ function openNewApptModal(preselectedLeadId) {
   const now = new Date();
   document.getElementById('apptDate').value = now.toISOString().split('T')[0];
   document.getElementById('apptTime').value = '10:00';
+  fillApptVerifFields(preselectedLeadId || '');
+  setupApptVerifBlock(null);
   document.getElementById('apptModal').classList.remove('hidden');
 }
 function openEditApptModal(id) {
@@ -4057,8 +4174,11 @@ function openEditApptModal(id) {
   document.getElementById('apptDate').value = d.toISOString().split('T')[0];
   document.getElementById('apptTime').value = d.toTimeString().slice(0,5);
   document.getElementById('apptStatus').value = a.status || 'scheduled';
-  document.getElementById('apptLead').value = a.leadId?._id || a.leadId || '';
+  const leadId = a.leadId?._id || a.leadId || '';
+  document.getElementById('apptLead').value = leadId;
   document.getElementById('apptProp').value = a.propertyId?._id || a.propertyId || '';
+  fillApptVerifFields(leadId);
+  setupApptVerifBlock(a);
   document.getElementById('apptModal').classList.remove('hidden');
 }
 function closeApptModal() { document.getElementById('apptModal').classList.add('hidden'); }
@@ -4074,6 +4194,14 @@ document.getElementById('apptForm').onsubmit = async (e) => {
     datetime: new Date(`${date}T${time}`).toISOString(),
     status: document.getElementById('apptStatus').value,
   };
+  // Al crear, mandamos nombre/cédula: se guardan en el lead y disparan la verificación
+  // (si el tenant la tiene activa). Al editar se usa "Re-verificar" para no re-enviar la cédula.
+  if (!id) {
+    const fullName = document.getElementById('apptFullName').value.trim();
+    const nationalId = document.getElementById('apptNationalId').value.trim();
+    if (fullName) body.fullName = fullName;
+    if (nationalId) body.nationalId = nationalId;
+  }
   try {
     await (id ? api('PATCH', '/api/appointments/' + id, body) : api('POST', '/api/appointments', body));
     closeApptModal();
@@ -4094,6 +4222,163 @@ async function deleteAppt() {
     renderCalendar();
     if (selectedDay) showDayAppts(selectedDay);
   } catch(err) { showToast(err.message, 'error'); }
+}
+
+// ── Verificación de visitantes (informe) ────────────────────────────────────────
+const VERIF_OUTCOME = {
+  pass:        { icon:'✓', cls:'text-green-600',  label:'OK' },
+  warn:        { icon:'⚠', cls:'text-amber-600',  label:'Alerta' },
+  fail:        { icon:'✕', cls:'text-red-600',    label:'Falla' },
+  critical:    { icon:'⛔', cls:'text-red-700',    label:'Crítico' },
+  unavailable: { icon:'–', cls:'text-gray-400',   label:'No disponible' },
+};
+function closeVerifModal() { document.getElementById('verifModal').classList.add('hidden'); }
+let _verifCtx = { reportId: null, appointmentId: null };
+// Escapa texto derivado del modelo/usuario antes de meterlo en innerHTML (anti-XSS almacenado).
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+}
+function renderVerifReport(report) {
+  _verifCtx.reportId = report?._id || _verifCtx.reportId;
+  const score = report.score, level = report.level;
+  const date = report.createdAt ? new Date(report.createdAt).toLocaleString('es') : '';
+  const ced = report.nationalIdLast4 ? `***-***-${report.nationalIdLast4}` : '—';
+  const rows = (report.signals || []).map(s => {
+    const m = VERIF_OUTCOME[s.outcome] || VERIF_OUTCOME.unavailable;
+    return `<tr class="border-t border-gray-100">
+      <td class="py-1.5 pr-2 text-gray-600 align-top">${escapeHtml(s.source || s.key)}</td>
+      <td class="py-1.5 pr-2 ${m.cls} font-medium whitespace-nowrap align-top">${m.icon} ${m.label}</td>
+      <td class="py-1.5 text-gray-700 align-top">${escapeHtml(s.detail || '')}</td>
+    </tr>`;
+  }).join('');
+  const canBlocklist = !!report.nationalIdLast4; // solo si el informe tiene cédula válida
+  const actions = `
+    <div class="flex flex-wrap gap-2 mt-4 pt-3 border-t border-gray-100">
+      ${_verifCtx.appointmentId ? `<button type="button" onclick="confirmVisitFromReport()" class="text-xs bg-green-600 text-white font-medium py-1.5 px-3 rounded-lg hover:bg-green-700 transition">Confirmar visita</button>` : ''}
+      ${canBlocklist ? `<button type="button" onclick="reportToBlocklist()" class="text-xs border border-red-300 text-red-700 font-medium py-1.5 px-3 rounded-lg hover:bg-red-50 transition">Reportar a lista negra</button>` : ''}
+      <button type="button" onclick="pressSearchFromReport()" class="text-xs border border-gray-300 text-gray-700 font-medium py-1.5 px-3 rounded-lg hover:bg-gray-100 transition">🔎 Buscar en prensa</button>
+    </div>`;
+  document.getElementById('verifBody').innerHTML = `
+    <div class="flex items-center gap-3 mb-3">
+      <div class="text-3xl font-bold text-gray-900">${Number.isFinite(score) ? score + '%' : '—'}</div>
+      <div>${trustBadge(level, score)}</div>
+      <div class="ml-auto text-xs text-gray-400">${date}</div>
+    </div>
+    ${report.summary ? `<p class="text-xs text-amber-700 bg-amber-50 rounded p-2 mb-3">${escapeHtml(report.summary)}</p>` : ''}
+    <p class="text-xs text-gray-500 mb-3">Cédula: <span class="font-mono">${ced}</span></p>
+    <table class="w-full text-xs">
+      <thead><tr class="text-gray-400 text-left"><th class="pb-1 font-medium">Fuente</th><th class="pb-1 font-medium">Resultado</th><th class="pb-1 font-medium">Detalle</th></tr></thead>
+      <tbody>${rows || '<tr><td class="py-2 text-gray-400" colspan="3">Sin señales</td></tr>'}</tbody>
+    </table>
+    ${renderPressFindings(report)}
+    ${actions}
+    <p class="text-[11px] text-gray-400 mt-3">Uso interno del equipo. No compartir con el visitante. Retención 90 días.</p>`;
+}
+const CONF_CLS = { low:'bg-gray-100 text-gray-500', medium:'bg-yellow-100 text-yellow-700', high:'bg-red-100 text-red-700' };
+const CONF_LABEL = { low:'confianza baja', medium:'confianza media', high:'confianza alta' };
+// Render de "Posibles coincidencias en prensa" (solo informativo; no afecta el score).
+function renderPressFindings(report) {
+  const runs = report.webFindings || [];
+  if (!runs.length) return '';
+  const last = runs[runs.length - 1];
+  const results = runs.flatMap(r => r.results || []);
+  const cards = results.length ? results.map(f => {
+    const safeUrl = /^https?:\/\//i.test(f.url || '') ? escapeHtml(f.url) : '';
+    return `<div class="text-xs border border-gray-100 rounded-lg p-2 mb-1.5">
+      <div class="flex items-center gap-2 flex-wrap">
+        <span class="font-medium text-gray-800">${escapeHtml(f.title || '(sin título)')}</span>
+        <span class="text-[10px] px-1.5 py-0.5 rounded-full ${CONF_CLS[f.matchConfidence] || CONF_CLS.low}">${CONF_LABEL[f.matchConfidence] || CONF_LABEL.low}</span>
+      </div>
+      ${f.snippet ? `<p class="text-gray-600 mt-0.5">${escapeHtml(f.snippet)}</p>` : ''}
+      <div class="text-[11px] text-gray-400 mt-0.5">${escapeHtml(f.source || '')}${f.date ? ' · ' + escapeHtml(f.date) : ''}${safeUrl ? ` · <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="text-blue-600 underline">fuente</a>` : ''}</div>
+    </div>`;
+  }).join('') : '<p class="text-xs text-gray-400">Sin coincidencias relevantes.</p>';
+  return `<div class="mt-4 pt-3 border-t border-gray-100">
+    <p class="text-xs font-semibold text-gray-700 mb-1">Posibles coincidencias en prensa (requiere revisión humana)</p>
+    ${last?.note ? `<p class="text-[11px] text-amber-700 bg-amber-50 rounded p-2 mb-2">${escapeHtml(last.note)}</p>` : ''}
+    ${cards}
+  </div>`;
+}
+async function openVerifReport(reportId, appointmentId) {
+  if (!reportId) { showToast('No hay informe todavía', 'error'); return; }
+  _verifCtx = { reportId, appointmentId: appointmentId || null };
+  document.getElementById('verifBody').innerHTML = '<p class="text-sm text-gray-400">Cargando…</p>';
+  document.getElementById('verifModal').classList.remove('hidden');
+  try {
+    const report = await api('GET', `/api/verification/reports/${reportId}`);
+    renderVerifReport(report);
+  } catch (err) {
+    document.getElementById('verifBody').innerHTML = `<p class="text-sm text-red-600">${err.message}</p>`;
+  }
+}
+function openVerifReportFromAppt() { openVerifReport(_apptVerif.reportId, _apptVerif.appointmentId); }
+async function runVerifForAppt() {
+  const id = document.getElementById('apptId').value;
+  if (!id) { showToast('Guardá la cita primero', 'error'); return; }
+  const nationalId = document.getElementById('apptNationalId').value.trim();
+  const fullName = document.getElementById('apptFullName').value.trim();
+  const body = {};
+  if (nationalId) body.nationalId = nationalId;
+  if (fullName) body.fullName = fullName;
+  try {
+    showToast('Verificando…');
+    const report = await api('POST', `/api/verification/appointments/${id}/run`, body);
+    allAppts = await api('GET', '/api/appointments').catch(() => []);
+    const a = allAppts.find(x => x._id === id);
+    if (a) setupApptVerifBlock(a);
+    renderCalendar();
+    if (selectedDay) showDayAppts(selectedDay);
+    _verifCtx = { reportId: report?._id || null, appointmentId: id };
+    renderVerifReport(report);
+    document.getElementById('verifModal').classList.remove('hidden');
+  } catch (err) { showToast(err.message, 'error'); }
+}
+// Confirma la visita desde el informe. Si el tenant bloquea bajo el mínimo, el server
+// responde 409 y pedimos un motivo de override (queda auditado).
+async function confirmVisitFromReport() {
+  const id = _verifCtx.appointmentId;
+  if (!id) { showToast('Sin cita asociada', 'error'); return; }
+  try {
+    await api('POST', `/api/verification/appointments/${id}/confirm`, {});
+    showToast('Visita confirmada');
+  } catch (err) {
+    if (/\b409\b/.test(err.message) || /mínimo/i.test(err.message)) {
+      const reason = prompt('La confiabilidad está por debajo del mínimo. Escribí el motivo para confirmar igualmente (queda auditado):');
+      if (!reason || !reason.trim()) { showToast('Confirmación cancelada', 'error'); return; }
+      try {
+        await api('POST', `/api/verification/appointments/${id}/confirm`, { overrideReason: reason.trim() });
+        showToast('Visita confirmada con override');
+      } catch (e2) { showToast(e2.message, 'error'); return; }
+    } else { showToast(err.message, 'error'); return; }
+  }
+  allAppts = await api('GET', '/api/appointments').catch(() => []);
+  const a = allAppts.find(x => x._id === id);
+  if (a) { setupApptVerifBlock(a); const st = document.getElementById('apptStatus'); if (st && document.getElementById('apptId').value === id) st.value = a.status; }
+  renderCalendar();
+  if (selectedDay) showDayAppts(selectedDay);
+  closeVerifModal();
+}
+// Reporta a la lista negra a partir del informe: la cédula (hash) nunca viaja por el cliente.
+async function reportToBlocklist() {
+  const id = _verifCtx.reportId;
+  if (!id) { showToast('Sin informe', 'error'); return; }
+  const reason = prompt('Motivo para agregar a la lista negra:');
+  if (!reason || !reason.trim()) return;
+  try {
+    await api('POST', `/api/verification/reports/${id}/blocklist`, { reason: reason.trim(), scope: 'tenant' });
+    showToast('Agregado a la lista negra');
+  } catch (err) { showToast(err.message, 'error'); }
+}
+// Búsqueda en prensa (manual, paga). Requiere que el tenant la tenga activada; no afecta el score.
+async function pressSearchFromReport() {
+  const id = _verifCtx.reportId;
+  if (!id) { showToast('Sin informe', 'error'); return; }
+  try {
+    showToast('Buscando en prensa…');
+    const report = await api('POST', `/api/verification/reports/${id}/press-search`, {});
+    renderVerifReport(report);
+    showToast('Búsqueda completada');
+  } catch (err) { showToast(err.message, 'error'); }
 }
 
 // ── Properties ────────────────────────────────────────────────────────────────
@@ -5168,6 +5453,14 @@ async function loadTeam() {
       document.getElementById('cfgInstaId').value = tenant.channels?.instagramPageId || '';
       document.getElementById('cfgLeadPageId').value = tenant.leadAds?.pageId || '';
       document.getElementById('cfgLeadToken').value  = tenant.leadAds?.pageToken || '';
+      const v = tenant.verification || {};
+      document.getElementById('verifCfgEnabled').checked = !!v.enabled;
+      document.getElementById('verifCfgMinScore').value = (v.minScoreToConfirm ?? 40);
+      document.getElementById('verifCfgBlock').checked = !!v.blockBelowMin;
+      document.getElementById('verifCfgNotify').checked = v.notifyEmail !== false;
+      document.getElementById('verifCfgConsent').value = v.consentText || '';
+      document.getElementById('verifCfgWebEnabled').checked = !!(v.webSearch?.enabled);
+      document.getElementById('verifCfgWebQuota').value = (v.webSearch?.monthlyQuota ?? 20);
     } catch {}
     // Lead Ads webhook URL for Meta config
     const wh = document.getElementById('leadWebhookUrl');
@@ -5263,6 +5556,30 @@ document.getElementById('leadAdsForm').onsubmit = async (e) => {
   } catch(err) { showToast(err.message, 'error'); }
 };
 
+document.getElementById('verifConfigForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const msg = document.getElementById('verifConfigSaveMsg');
+  msg.classList.add('hidden');
+  try {
+    await api('PATCH', '/api/users/channels', {
+      verification: {
+        enabled: document.getElementById('verifCfgEnabled').checked,
+        minScoreToConfirm: Number(document.getElementById('verifCfgMinScore').value) || 0,
+        blockBelowMin: document.getElementById('verifCfgBlock').checked,
+        notifyEmail: document.getElementById('verifCfgNotify').checked,
+        consentText: document.getElementById('verifCfgConsent').value.trim(),
+        webSearch: {
+          enabled: document.getElementById('verifCfgWebEnabled').checked,
+          monthlyQuota: Number(document.getElementById('verifCfgWebQuota').value) || 0,
+        },
+      },
+    });
+    showToast('Verificación guardada');
+    msg.classList.remove('hidden');
+    setTimeout(() => msg.classList.add('hidden'), 3000);
+  } catch(err) { showToast(err.message, 'error'); }
+};
+
 function copyLeadWebhook() {
   const url = document.getElementById('leadWebhookUrl').textContent;
   navigator.clipboard.writeText(url).then(() => showToast('¡URL copiada!')).catch(() => {});
@@ -5276,7 +5593,22 @@ async function removeAgent(id, name) {
 
 // ── Utils ─────────────────────────────────────────────────────────────────────
 function stageLabel(s) { return {new:'Nuevo', qualified:'Calificado', visit:'Visita', closed:'Cerrado', lost:'Perdido'}[s] || s; }
-function apptLabel(s) { return {scheduled:'Programada', confirmed:'Confirmada', cancelled:'Cancelada', done:'Realizada'}[s] || s; }
+function apptLabel(s) { return {scheduled:'Programada', confirmed:'Confirmada', cancelled:'Cancelada', done:'Realizada', pending_verification:'Verificando', no_show:'No asistió'}[s] || s; }
+
+// ── Verificación de visitantes: badge de confiabilidad ──────────────────────────
+function trustBadge(level, score) {
+  if (!level) return '';
+  if (level === 'pending') return `<span class="text-xs px-2 py-0.5 rounded-full font-medium trust-pending">⏳ Verificando</span>`;
+  const emoji = { green:'🟢', yellow:'🟡', red:'🔴' }[level] || '';
+  const pct = Number.isFinite(score) ? `${score}%` : '';
+  return `<span class="text-xs px-2 py-0.5 rounded-full font-medium trust-${level}">${emoji} ${pct}</span>`;
+}
+// Nivel a mostrar para una cita: usa trustLevel, o 'pending' si está en verificación.
+function apptTrust(a) {
+  if (a.trustLevel) return trustBadge(a.trustLevel, a.trustScore);
+  if (a.status === 'pending_verification') return trustBadge('pending');
+  return '';
+}
 function fmtMoney(n) {
   if (!n) return '$0';
   if (n >= 1_000_000) return '$' + (n / 1_000_000).toFixed(1) + 'M';

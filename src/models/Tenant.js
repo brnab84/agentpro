@@ -79,6 +79,21 @@ const tenantSchema = new mongoose.Schema(
     },
     // Per-tenant key used by the browser-bookmarklet importer (write: properties)
     importKey: { type: String, trim: true, index: true },
+    // ── Verificación de visitantes ─────────────────────────────────────────────
+    verification: {
+      enabled:           { type: Boolean, default: false },
+      minScoreToConfirm: { type: Number, default: 40 },
+      blockBelowMin:     { type: Boolean, default: false }, // true = no se puede confirmar bajo el mínimo sin override
+      paidProviders:     { type: Boolean, default: false }, // habilita Didit (fase paga)
+      notifyEmail:       { type: Boolean, default: true },
+      consentText:       { type: String, trim: true, default: '' }, // texto de consentimiento editable por tenant (Ley 81/2019)
+      // Búsqueda en prensa (manual, paga por uso). Apagada por defecto. No afecta el score.
+      webSearch: {
+        enabled:        { type: Boolean, default: false },
+        monthlyQuota:   { type: Number, default: 20 },
+        allowedDomains: { type: [String], default: [] }, // vacío = lista de prensa/judicial PA por defecto
+      },
+    },
   },
   { timestamps: true },
 );
