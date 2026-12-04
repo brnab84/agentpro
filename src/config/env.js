@@ -7,7 +7,7 @@ for (const key of required) {
   if (!process.env[key]) throw new Error(`Missing env var: ${key}`);
 }
 
-export const APP_VERSION = '3.41.0'; // feat: verificación — lista negra + notificación al agente + override auditado (Fase 4)
+export const APP_VERSION = '3.42.0'; // feat: verificación — scaffold Didit (pago) apagado + providerCost (Fase 5)
 
 export const env = {
   port:                 Number(process.env.PORT) || 3000,

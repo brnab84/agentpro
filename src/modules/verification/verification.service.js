@@ -19,12 +19,13 @@ import * as consistencyProvider from './providers/consistency.provider.js';
 import * as internalProvider from './providers/internal.provider.js';
 import * as sanctionsProvider from './providers/sanctions.provider.js';
 import * as interpolProvider from './providers/interpol.provider.js';
+import * as diditProvider from './providers/didit.provider.js';
 
 const PROVIDER_TIMEOUT_MS = 8000;
 const REUSE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;   // reutilizar informe < 7 días
 const RETENTION_MS = 90 * 24 * 60 * 60 * 1000;     // TTL 90 días
 
-// Fuentes gratuitas (Fase 1 + Fase 2). Didit (pago) = Fase 5.
+// Fuentes gratuitas (Fase 1 + Fase 2).
 const FREE_PROVIDERS = [
   { key: 'phone', run: phoneProvider.run },
   { key: 'email', run: emailProvider.run },
@@ -32,6 +33,13 @@ const FREE_PROVIDERS = [
   { key: 'internal', run: internalProvider.run },
   { key: 'sanctions', run: sanctionsProvider.run },
   { key: 'interpol', run: interpolProvider.run },
+];
+
+// Fuentes pagas (Fase 5): solo con tenant.verification.paidProviders + DIDIT_API_KEY.
+// El provider de Didit está apagado por defecto (ver didit.provider.js) hasta confirmar la
+// consulta sin selfie para Panamá, así que hoy nunca genera un costo real.
+const PAID_PROVIDERS = [
+  { key: 'didit', run: diditProvider.run },
 ];
 
 function withTimeout(promise, ms, label) {
@@ -147,16 +155,23 @@ export async function runVerification(tenantId, input = {}) {
       : { key: 'cedula_format', source: 'cedula', outcome: 'fail', weight: WEIGHTS.cedula_format.fail, detail: 'La cédula no tiene un formato panameño válido — revisar manualmente' },
   ];
 
+  // ¿Corre la fase paga? Solo si el tenant la habilitó y hay API key. La cédula en texto plano
+  // solo entra al ctx en este caso (se envía únicamente a la API paga por HTTPS, nunca se persiste).
+  const tenant = await Tenant.findById(tenantId).select('verification').lean();
+  const paidEnabled = !!tenant?.verification?.paidProviders && !!env.diditApiKey;
+  const providers = paidEnabled ? [...FREE_PROVIDERS, ...PAID_PROVIDERS] : FREE_PROVIDERS;
+
   const ctx = {
     tenantId, leadId, nationalIdHash, phone, fullName, displayName,
     email: email ?? (looksLikeEmail(phone) ? phone : undefined),
   };
+  if (paidEnabled && valid) ctx.nationalId = normalized;
 
   const results = await Promise.allSettled(
-    FREE_PROVIDERS.map((p) => withTimeout(Promise.resolve().then(() => p.run(ctx)), PROVIDER_TIMEOUT_MS, p.key)),
+    providers.map((p) => withTimeout(Promise.resolve().then(() => p.run(ctx)), PROVIDER_TIMEOUT_MS, p.key)),
   );
   results.forEach((r, i) => {
-    const provider = FREE_PROVIDERS[i];
+    const provider = providers[i];
     if (r.status === 'fulfilled') {
       const out = r.value;
       if (Array.isArray(out)) signals.push(...out);
@@ -167,6 +182,8 @@ export async function runVerification(tenantId, input = {}) {
   });
 
   const { score, level, degraded } = computeScore(signals);
+  // Costo total de fuentes pagas (hoy 0: Didit está apagado). Se registra para control de cupo/cobro.
+  const providerCost = signals.reduce((sum, s) => sum + (Number(s.cost) || 0), 0);
 
   const report = await VerificationReport.create({
     tenantId,
@@ -179,7 +196,7 @@ export async function runVerification(tenantId, input = {}) {
     score,
     level,
     summary: degraded ? 'Informe parcial: más de la mitad de las fuentes no estuvieron disponibles.' : undefined,
-    providerCost: 0,
+    providerCost,
     expiresAt: new Date(Date.now() + RETENTION_MS),
   });
 
