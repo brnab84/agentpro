@@ -7,7 +7,7 @@ for (const key of required) {
   if (!process.env[key]) throw new Error(`Missing env var: ${key}`);
 }
 
-export const APP_VERSION = '3.38.0'; // feat: verificación de visitantes — providers, orquestador, endpoints y UI del informe Fase 1b
+export const APP_VERSION = '3.39.0'; // feat: verificación — sanciones OFAC/ONU + Interpol + job diario (Fase 2)
 
 export const env = {
   port:                 Number(process.env.PORT) || 3000,
@@ -73,4 +73,9 @@ export const env = {
   verificationHashKey:  process.env.VERIFICATION_HASH_KEY || '', // secreto para HMAC-SHA256
   sanctionsRefreshCron: process.env.SANCTIONS_REFRESH_CRON || '0 5 * * *',
   diditApiKey:          process.env.DIDIT_API_KEY || '',         // fase paga, opcional
+  // Listas de sanciones (Fase 2). Las URLs base redirigen a archivos firmados temporales;
+  // fetch sigue el redirect en runtime. Configurables por si cambian.
+  ofacSdnCsvUrl:        process.env.OFAC_SDN_CSV_URL || 'https://sanctionslistservice.ofac.treas.gov/api/download/sdn.csv',
+  unConsolidatedXmlUrl: process.env.UN_CONSOLIDATED_XML_URL || 'https://scsanctions.un.org/resources/xml/en/consolidated.xml',
+  interpolRedApiUrl:    process.env.INTERPOL_RED_API_URL || 'https://ws-public.interpol.int/notices/v1/red'
 };

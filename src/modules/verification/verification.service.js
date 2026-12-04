@@ -12,17 +12,21 @@ import * as phoneProvider from './providers/phone.provider.js';
 import * as emailProvider from './providers/email.provider.js';
 import * as consistencyProvider from './providers/consistency.provider.js';
 import * as internalProvider from './providers/internal.provider.js';
+import * as sanctionsProvider from './providers/sanctions.provider.js';
+import * as interpolProvider from './providers/interpol.provider.js';
 
 const PROVIDER_TIMEOUT_MS = 8000;
 const REUSE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;   // reutilizar informe < 7 días
 const RETENTION_MS = 90 * 24 * 60 * 60 * 1000;     // TTL 90 días
 
-// Fuentes gratuitas de la Fase 1. (Sanciones/Interpol = Fase 2; Didit = Fase 5.)
+// Fuentes gratuitas (Fase 1 + Fase 2). Didit (pago) = Fase 5.
 const FREE_PROVIDERS = [
   { key: 'phone', run: phoneProvider.run },
   { key: 'email', run: emailProvider.run },
   { key: 'name_consistency', run: consistencyProvider.run },
   { key: 'internal', run: internalProvider.run },
+  { key: 'sanctions', run: sanctionsProvider.run },
+  { key: 'interpol', run: interpolProvider.run },
 ];
 
 function withTimeout(promise, ms, label) {
