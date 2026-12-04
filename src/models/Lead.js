@@ -24,8 +24,9 @@ const leadSchema = new mongoose.Schema(
     // ── Verificación de visitantes ─────────────────────────────────────────────
     // nombre legal informado (distinto de `name`, que puede ser el alias de WhatsApp)
     fullName: { type: String, trim: true },
-    nationalIdEnc: { type: String },                 // cédula cifrada (AES-256-GCM) — nunca en texto plano
-    nationalIdHash: { type: String, index: true },   // HMAC-SHA256 — búsqueda y lista negra
+    // select:false → nunca se envían al cliente; el server las pide con .select('+campo').
+    nationalIdEnc: { type: String, select: false },             // cédula cifrada (AES-256-GCM) — nunca en texto plano
+    nationalIdHash: { type: String, index: true, select: false }, // HMAC-SHA256 — búsqueda y lista negra
     nationalIdLast4: { type: String, trim: true },   // últimos 4 dígitos para enmascarar en la UI
     trustScore: { type: Number, min: 0, max: 100, default: null },
     trustLevel: { type: String, enum: ['green', 'yellow', 'red', null], default: null },

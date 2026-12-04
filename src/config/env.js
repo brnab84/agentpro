@@ -7,7 +7,7 @@ for (const key of required) {
   if (!process.env[key]) throw new Error(`Missing env var: ${key}`);
 }
 
-export const APP_VERSION = '3.37.0'; // feat: verificación de visitantes — base (modelos, crypto, cédula, score) Fase 1a
+export const APP_VERSION = '3.38.0'; // feat: verificación de visitantes — providers, orquestador, endpoints y UI del informe Fase 1b
 
 export const env = {
   port:                 Number(process.env.PORT) || 3000,

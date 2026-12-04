@@ -117,6 +117,8 @@ const TOOLS = [
         datetime:     { type: 'string', description: 'Fecha y hora en ISO 8601 con offset, ej: 2026-06-19T16:00:00-05:00' },
         duration_min: { type: 'number', description: 'Duración en minutos (por defecto 60)' },
         notes:        { type: 'string', description: 'Nota o motivo de la visita' },
+        national_id:  { type: 'string', description: 'Cédula panameña del visitante (opcional). Si el tenant tiene verificación activa, dispara el informe de confiabilidad.' },
+        full_name:    { type: 'string', description: 'Nombre legal completo del visitante (opcional, para la verificación)' },
       },
       required: ['datetime'],
     },
@@ -228,7 +230,12 @@ async function executeTool(name, input, ctx) {
     const when = new Date(input.datetime);
     if (isNaN(when.getTime())) return { error: 'La fecha/hora no es válida.' };
 
-    const appt = await apptService.create(tenantId, { leadId: lead._id, datetime: when });
+    const appt = await apptService.create(tenantId, {
+      leadId: lead._id,
+      datetime: when,
+      nationalId: input.national_id,
+      fullName: input.full_name,
+    });
     ctx.changed = true;
 
     // Best-effort: push to Google Calendar if connected.

@@ -26,6 +26,7 @@ import portalRoutes from './modules/portal/portal.routes.js';
 import adminRoutes from './modules/admin/admin.routes.js';
 import assistantRoutes from './modules/assistant/assistant.routes.js';
 import billingRoutes from './modules/billing/billing.routes.js';
+import verificationRoutes from './modules/verification/verification.routes.js';
 import { webhook as billingWebhook } from './modules/billing/billing.controller.js';
 import { Settings } from './models/Settings.js';
 import { renderListingHtml, renderPropertyHtml, buildRobotsTxt, buildSitemap } from './modules/portal/portal.seo.js';
@@ -149,6 +150,7 @@ export function createApp() {
   app.use('/api/admin', adminRoutes);
   app.use('/api/assistant', assistantRoutes);
   app.use('/api/billing', billingRoutes);
+  app.use('/api/verification', verificationRoutes);
 
   app.use((_req, res) => res.status(404).json({ error: 'Not found' }));
   app.use(errorHandler);

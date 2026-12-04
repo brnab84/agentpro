@@ -1,5 +1,10 @@
 import { AppError } from '../../utils/AppError.js';
 import { Appointment } from '../../models/Appointment.js';
+import { Lead } from '../../models/Lead.js';
+import { Tenant } from '../../models/Tenant.js';
+import { encrypt, hmac } from '../verification/crypto.js';
+import { normalizeCedula, last4 } from '../verification/cedula.js';
+import * as verificationService from '../verification/verification.service.js';
 
 export const list = (tenantId, filter = {}) =>
   Appointment.find({ tenantId, ...filter })
@@ -13,7 +18,43 @@ export const getById = async (tenantId, id) => {
   return item;
 };
 
-export const create = (tenantId, data) => Appointment.create({ ...data, tenantId });
+export const create = async (tenantId, data) => {
+  const { nationalId, fullName, ...apptData } = data;
+  const normalizedCedula = normalizeCedula(nationalId);
+
+  // Guardar nombre legal / cédula (cifrada) en el lead, si vinieron.
+  if (apptData.leadId && (normalizedCedula || fullName)) {
+    const set = {};
+    if (fullName) set.fullName = fullName;
+    if (normalizedCedula) {
+      set.nationalIdEnc = encrypt(normalizedCedula);
+      set.nationalIdHash = hmac(normalizedCedula);
+      set.nationalIdLast4 = last4(nationalId);
+    }
+    if (Object.keys(set).length) {
+      await Lead.findOneAndUpdate({ _id: apptData.leadId, tenantId }, { $set: set }, { runValidators: true });
+    }
+  }
+
+  // Si el tenant tiene verificación activa y hay cédula válida, la cita nace pendiente.
+  let willVerify = false;
+  if (normalizedCedula) {
+    const tenant = await Tenant.findById(tenantId).select('verification').lean();
+    willVerify = !!tenant?.verification?.enabled;
+  }
+  if (willVerify && !apptData.status) apptData.status = 'pending_verification';
+
+  const appt = await Appointment.create({ ...apptData, tenantId });
+
+  if (willVerify) {
+    // Disparo asíncrono: nunca bloquea la creación. El error se loguea SIN la cédula.
+    verificationService
+      .verifyForAppointment(tenantId, appt._id, { cedulaRaw: nationalId, fullName })
+      .catch((err) => console.error('[verification] verifyForAppointment falló:', err?.message));
+  }
+
+  return appt;
+};
 
 export const update = async (tenantId, id, data) => {
   const item = await Appointment.findOneAndUpdate({ _id: id, tenantId }, data, {
