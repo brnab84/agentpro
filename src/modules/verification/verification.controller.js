@@ -1,5 +1,6 @@
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import * as service from './verification.service.js';
+import * as webSearchService from './webSearch.service.js';
 
 // POST /api/verification/appointments/:id/run — corre o re-corre la verificación.
 export const run = asyncHandler(async (req, res) => {
@@ -48,6 +49,12 @@ export const addBlocklist = asyncHandler(async (req, res) => {
 export const blocklistFromReport = asyncHandler(async (req, res) => {
   const entry = await service.blocklistFromReport(req.tenantId, req.user?.id, req.params.id, req.body);
   res.status(201).json(entry);
+});
+
+// POST /api/verification/reports/:id/press-search — búsqueda en prensa (manual, paga). No afecta el score.
+export const pressSearch = asyncHandler(async (req, res) => {
+  const report = await webSearchService.pressSearch(req.tenantId, req.params.id, { userId: req.user?.id });
+  res.json(report);
 });
 
 // DELETE /api/verification/blocklist/:id — borrar una entrada propia.

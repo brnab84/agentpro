@@ -3,7 +3,7 @@ import { auth } from '../../middleware/auth.js';
 import { tenantScope } from '../../middleware/tenant.js';
 import { requireAdmin } from '../../middleware/admin.js';
 import { validate } from '../../middleware/validate.js';
-import { aiLimiter } from '../../middleware/rateLimit.js';
+import { aiLimiter, webSearchLimiter } from '../../middleware/rateLimit.js';
 import {
   runVerificationSchema,
   confirmAppointmentSchema,
@@ -20,6 +20,7 @@ router.post('/appointments/:id/run', aiLimiter, validate(runVerificationSchema),
 router.post('/appointments/:id/confirm', validate(confirmAppointmentSchema), controller.confirm);
 router.get('/reports/:id', controller.getReport);
 router.post('/reports/:id/blocklist', validate(blocklistFromReportSchema), controller.blocklistFromReport);
+router.post('/reports/:id/press-search', webSearchLimiter, controller.pressSearch);
 router.get('/leads/:leadId/latest', controller.latestForLead);
 
 // ── Lista negra ───────────────────────────────────────────────────────────────

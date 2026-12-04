@@ -16,6 +16,33 @@ const signalSchema = new Schema(
   { _id: false },
 );
 
+// Una coincidencia hallada en la búsqueda web manual ("Buscar en prensa"). Solo informativo,
+// NO afecta el score. Requiere revisión humana (puede ser un homónimo).
+const webFindingSchema = new Schema(
+  {
+    title:           { type: String, trim: true },
+    url:             { type: String, trim: true },
+    source:          { type: String, trim: true },
+    date:            { type: String, trim: true },
+    snippet:         { type: String, trim: true },
+    matchConfidence: { type: String, enum: ['low', 'medium', 'high'], default: 'low' },
+    reason:          { type: String, trim: true },
+  },
+  { _id: false },
+);
+
+// Una ejecución de la búsqueda en prensa (auditoría: quién, cuándo, costo y resultados).
+const webSearchRunSchema = new Schema(
+  {
+    searchedBy: { type: ObjectId, ref: 'User' },
+    searchedAt: { type: Date },
+    cost:       { type: Number, default: 0 }, // USD de esta búsqueda (separado de providerCost)
+    note:       { type: String, trim: true }, // aviso de homónimo / revisión humana
+    results:    { type: [webFindingSchema], default: [] },
+  },
+  { _id: false },
+);
+
 const verificationReportSchema = new Schema(
   {
     tenantId:      { type: ObjectId, ref: 'Tenant', required: true, index: true },
@@ -33,6 +60,9 @@ const verificationReportSchema = new Schema(
     summary: { type: String, trim: true }, // resumen opcional por IA (sin datos crudos)
 
     providerCost: { type: Number, default: 0 }, // USD; 0 en fase gratuita
+
+    // Búsqueda en prensa (manual, paga por uso). NO afecta score/level.
+    webFindings: { type: [webSearchRunSchema], default: [] },
 
     // Auditoría: quién abrió el informe.
     viewedBy: {
