@@ -30,6 +30,20 @@ export function levelFor(score) {
 }
 
 /**
+ * Política de confirmación (PURA): ¿hace falta un override con motivo para confirmar la visita?
+ * Solo cuando el tenant bloquea por debajo del mínimo (blockBelowMin) y hay un score que no
+ * alcanza el mínimo. Sin score (null/undefined) nunca bloquea. minScore por defecto 40.
+ * @param {{blockBelowMin?:boolean, minScore?:number, trustScore?:number|null}} opts
+ * @returns {boolean}
+ */
+export function needsConfirmOverride({ blockBelowMin, minScore, trustScore } = {}) {
+  if (!blockBelowMin) return false;
+  if (trustScore === null || trustScore === undefined) return false;
+  const min = typeof minScore === 'number' ? minScore : LEVEL_THRESHOLDS.yellow;
+  return trustScore < min;
+}
+
+/**
  * Calcula el score a partir de las señales.
  * @param {Array<{outcome:string, weight?:number}>} signals
  * @returns {{score:number, level:'green'|'yellow'|'red', degraded:boolean}}

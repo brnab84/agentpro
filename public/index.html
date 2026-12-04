@@ -3138,7 +3138,7 @@ window.onerror = function(msg, src, line) {
 
 // ── Global constants ──────────────────────────────────────────────────────────
 const API         = window.location.origin;
-const APP_VERSION = '3.40.0'; // fallback; authoritative value fetched from /api/version
+const APP_VERSION = '3.41.0'; // fallback; authoritative value fetched from /api/version
 
 // Status color/label maps — single source of truth, used across campaigns/funnels/channels
 const CAMPAIGN_STATUS_COLORS = { draft:'bg-gray-100 text-gray-600', sending:'bg-blue-100 text-blue-700', sent:'bg-green-100 text-green-700', failed:'bg-red-100 text-red-700' };
@@ -4079,14 +4079,15 @@ async function loadPropOptions(selectedId) {
   sel.innerHTML = '<option value="">Sin propiedad específica</option>' + allProps.map(p => `<option value="${p._id}" ${p._id === selectedId ? 'selected' : ''}>${p.title}</option>`).join('');
 }
 
-let _apptVerif = { reportId: null };
+let _apptVerif = { reportId: null, appointmentId: null };
 function setupApptVerifBlock(a) {
   const block = document.getElementById('apptVerifBlock');
   const hasVerif = a && (a.trustLevel || a.verificationId || a.status === 'pending_verification');
-  if (!hasVerif) { block.classList.add('hidden'); _apptVerif = { reportId: null }; return; }
+  if (!hasVerif) { block.classList.add('hidden'); _apptVerif = { reportId: null, appointmentId: null }; return; }
   block.classList.remove('hidden');
   document.getElementById('apptVerifBadge').innerHTML = apptTrust(a);
   _apptVerif.reportId = a.verificationId || null;
+  _apptVerif.appointmentId = a._id || null;
   document.getElementById('apptVerifViewBtn').classList.toggle('hidden', !a.verificationId);
 }
 function fillApptVerifFields(leadId) {
@@ -4182,7 +4183,9 @@ const VERIF_OUTCOME = {
   unavailable: { icon:'–', cls:'text-gray-400',   label:'No disponible' },
 };
 function closeVerifModal() { document.getElementById('verifModal').classList.add('hidden'); }
+let _verifCtx = { reportId: null, appointmentId: null };
 function renderVerifReport(report) {
+  _verifCtx.reportId = report?._id || _verifCtx.reportId;
   const score = report.score, level = report.level;
   const date = report.createdAt ? new Date(report.createdAt).toLocaleString('es') : '';
   const ced = report.nationalIdLast4 ? `***-***-${report.nationalIdLast4}` : '—';
@@ -4194,6 +4197,12 @@ function renderVerifReport(report) {
       <td class="py-1.5 text-gray-700 align-top">${s.detail || ''}</td>
     </tr>`;
   }).join('');
+  const canBlocklist = !!report.nationalIdLast4; // solo si el informe tiene cédula válida
+  const actions = `
+    <div class="flex flex-wrap gap-2 mt-4 pt-3 border-t border-gray-100">
+      ${_verifCtx.appointmentId ? `<button type="button" onclick="confirmVisitFromReport()" class="text-xs bg-green-600 text-white font-medium py-1.5 px-3 rounded-lg hover:bg-green-700 transition">Confirmar visita</button>` : ''}
+      ${canBlocklist ? `<button type="button" onclick="reportToBlocklist()" class="text-xs border border-red-300 text-red-700 font-medium py-1.5 px-3 rounded-lg hover:bg-red-50 transition">Reportar a lista negra</button>` : ''}
+    </div>`;
   document.getElementById('verifBody').innerHTML = `
     <div class="flex items-center gap-3 mb-3">
       <div class="text-3xl font-bold text-gray-900">${Number.isFinite(score) ? score + '%' : '—'}</div>
@@ -4206,10 +4215,12 @@ function renderVerifReport(report) {
       <thead><tr class="text-gray-400 text-left"><th class="pb-1 font-medium">Fuente</th><th class="pb-1 font-medium">Resultado</th><th class="pb-1 font-medium">Detalle</th></tr></thead>
       <tbody>${rows || '<tr><td class="py-2 text-gray-400" colspan="3">Sin señales</td></tr>'}</tbody>
     </table>
+    ${actions}
     <p class="text-[11px] text-gray-400 mt-3">Uso interno del equipo. No compartir con el visitante. Retención 90 días.</p>`;
 }
-async function openVerifReport(reportId) {
+async function openVerifReport(reportId, appointmentId) {
   if (!reportId) { showToast('No hay informe todavía', 'error'); return; }
+  _verifCtx = { reportId, appointmentId: appointmentId || null };
   document.getElementById('verifBody').innerHTML = '<p class="text-sm text-gray-400">Cargando…</p>';
   document.getElementById('verifModal').classList.remove('hidden');
   try {
@@ -4219,7 +4230,7 @@ async function openVerifReport(reportId) {
     document.getElementById('verifBody').innerHTML = `<p class="text-sm text-red-600">${err.message}</p>`;
   }
 }
-function openVerifReportFromAppt() { openVerifReport(_apptVerif.reportId); }
+function openVerifReportFromAppt() { openVerifReport(_apptVerif.reportId, _apptVerif.appointmentId); }
 async function runVerifForAppt() {
   const id = document.getElementById('apptId').value;
   if (!id) { showToast('Guardá la cita primero', 'error'); return; }
@@ -4236,8 +4247,45 @@ async function runVerifForAppt() {
     if (a) setupApptVerifBlock(a);
     renderCalendar();
     if (selectedDay) showDayAppts(selectedDay);
+    _verifCtx = { reportId: report?._id || null, appointmentId: id };
     renderVerifReport(report);
     document.getElementById('verifModal').classList.remove('hidden');
+  } catch (err) { showToast(err.message, 'error'); }
+}
+// Confirma la visita desde el informe. Si el tenant bloquea bajo el mínimo, el server
+// responde 409 y pedimos un motivo de override (queda auditado).
+async function confirmVisitFromReport() {
+  const id = _verifCtx.appointmentId;
+  if (!id) { showToast('Sin cita asociada', 'error'); return; }
+  try {
+    await api('POST', `/api/verification/appointments/${id}/confirm`, {});
+    showToast('Visita confirmada');
+  } catch (err) {
+    if (/\b409\b/.test(err.message) || /mínimo/i.test(err.message)) {
+      const reason = prompt('La confiabilidad está por debajo del mínimo. Escribí el motivo para confirmar igualmente (queda auditado):');
+      if (!reason || !reason.trim()) { showToast('Confirmación cancelada', 'error'); return; }
+      try {
+        await api('POST', `/api/verification/appointments/${id}/confirm`, { overrideReason: reason.trim() });
+        showToast('Visita confirmada con override');
+      } catch (e2) { showToast(e2.message, 'error'); return; }
+    } else { showToast(err.message, 'error'); return; }
+  }
+  allAppts = await api('GET', '/api/appointments').catch(() => []);
+  const a = allAppts.find(x => x._id === id);
+  if (a) { setupApptVerifBlock(a); const st = document.getElementById('apptStatus'); if (st && document.getElementById('apptId').value === id) st.value = a.status; }
+  renderCalendar();
+  if (selectedDay) showDayAppts(selectedDay);
+  closeVerifModal();
+}
+// Reporta a la lista negra a partir del informe: la cédula (hash) nunca viaja por el cliente.
+async function reportToBlocklist() {
+  const id = _verifCtx.reportId;
+  if (!id) { showToast('Sin informe', 'error'); return; }
+  const reason = prompt('Motivo para agregar a la lista negra:');
+  if (!reason || !reason.trim()) return;
+  try {
+    await api('POST', `/api/verification/reports/${id}/blocklist`, { reason: reason.trim(), scope: 'tenant' });
+    showToast('Agregado a la lista negra');
   } catch (err) { showToast(err.message, 'error'); }
 }
 

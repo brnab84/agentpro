@@ -7,9 +7,10 @@ const { ObjectId } = Schema.Types;
 // aprobación del super-admin antes de activarse, para evitar reportes maliciosos.
 const blocklistSchema = new Schema(
   {
-    nationalIdHash: { type: String, index: true }, // HMAC-SHA256 de la cédula (nunca texto plano)
-    phoneE164:      { type: String, trim: true, index: true },
-    reason:         { type: String, trim: true, required: true },
+    nationalIdHash:  { type: String, index: true }, // HMAC-SHA256 de la cédula (nunca texto plano)
+    nationalIdLast4: { type: String, trim: true },  // últimos 4 dígitos para enmascarar en la UI
+    phoneE164:       { type: String, trim: true, index: true },
+    reason:          { type: String, trim: true, required: true },
     scope:          { type: String, enum: ['tenant', 'global'], default: 'tenant', index: true },
 
     reportedByTenant: { type: ObjectId, ref: 'Tenant' },
