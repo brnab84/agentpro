@@ -7,7 +7,7 @@ for (const key of required) {
   if (!process.env[key]) throw new Error(`Missing env var: ${key}`);
 }
 
-export const APP_VERSION = '3.45.0'; // fix: verificación — hallazgos de la revisión de seguridad (cédula en transcript, XSS, token, prompt-injection, cupo)
+export const APP_VERSION = '3.46.0'; // docs: verificación — cierre (ROADMAP + AYUDA-CRM + QA-CHECKLIST) Fase 7
 
 export const env = {
   port:                 Number(process.env.PORT) || 3000,

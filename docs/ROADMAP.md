@@ -46,6 +46,20 @@ Objetivo: que en el CRM le digas "creá un lead Juan Pérez tel 300..." o "agend
 - **Seguridad**: las tools corren con el `tenantId` del usuario autenticado (nunca un id que venga del texto); acciones que cambian datos piden **confirmación** ("Voy a crear el lead Juan Pérez 300… ¿confirmás?") antes de ejecutar; rate-limit con `aiLimiter`.
 - **Fases**: (1) crear/buscar/actualizar leads; (2) agendar en Calendar; (3) crear propiedades / publicar en portal; (4) acciones del portal-assistant (con más cuidado, es público).
 
+## 🛡️ Verificación de visitantes (score de confiabilidad)
+Revisión interna de confiabilidad antes de confirmar una visita. El visitante solo da nombre+cédula y **nunca** recibe el resultado. Cédula cifrada (AES-256-GCM), solo `last4` visible; informes con TTL 90 días.
+- [x] **Fase 1 — base** (v3.37–3.38): modelos, crypto/HMAC, normalización de cédula PA, score puro, providers (teléfono/email/consistencia/internas), orquestador, endpoints y UI del informe.
+- [x] **Fase 2 — sanciones** (v3.39): OFAC SDN + ONU consolidada (parseo + match Jaro-Winkler) + Interpol (best-effort, UA honesta, degrada a "no disponible" si bloquean) + job diario (node-cron).
+- [x] **Fase 3 — chatbot** (v3.40): el bot pide nombre+cédula con consentimiento vía tool use (`request_visit`) y nunca revela el resultado.
+- [x] **Fase 4 — lista negra + aviso + override** (v3.41): lista negra por tenant/global (aprobación super-admin), email al agente (sin cédula) y override auditado bajo el mínimo.
+- [x] **Fase 5 — Didit (pago)** (v3.42): scaffold APAGADO (`DIDIT_ENABLED=false`) hasta confirmar la consulta sin selfie para Panamá; se registra `providerCost`.
+- [x] **Fase 6 — buscar en prensa** (v3.43): web search manual de la API de Claude (`web_search_20250305`), gateada por tenant, con cupo mensual + rate-limit; **no afecta el score**.
+- [x] **Toggle de configuración** (v3.44): tarjeta "Verificación de visitantes" en Equipo (solo owner).
+- [x] **Revisión adversarial de seguridad + fixes** (v3.45): redacción de la cédula en los transcripts de conversación, escape XSS en el informe, Page token de Meta ya no se expone a agentes, saneo de prompt/resultados de prensa, cupo 0 = desactivado.
+- [ ] **Didit en producción**: confirmar con Didit la consulta **sin selfie** para Panamá (el `pan_cedula_sib_plus` exige selfie) y recién ahí activar el provider pago.
+- [ ] **(Pre-existente) `requireAdmin`**: quitar un email de `ADMIN_EMAILS` no revoca al super-admin hasta que vence el JWT (hasta 24 h, es un OR con el flag `isAdmin` del token). Evaluar exigir también la membresía actual.
+- [ ] **Runtime**: setear `VERIFICATION_ENC_KEY` y `VERIFICATION_HASH_KEY` en Railway y en `.env` local; activar `verification.enabled` por tenant desde el panel.
+
 ## 🔒 Seguridad (hecho en v3.20–3.21; queda verificar/configurar)
 - [x] SSRF guard en import, rate limiting, escape regex/XSS, CSP, CORS, firmas de webhook (gated).
 - [ ] **Verificar el CSP en navegador** (que CRM/portal/mapa/pagos carguen ok tras el deploy).

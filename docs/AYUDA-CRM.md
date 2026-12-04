@@ -184,6 +184,20 @@ Aparece "Admin" en el menú si tu email está autorizado (variable ADMIN_EMAILS)
   - 🗑 Borrar: elimina la cuenta y TODOS sus datos (pide escribir el nombre para confirmar; no podés borrar tu propia cuenta).
 - Precios de los planes: editar nombre, precio, moneda, intervalo, límites (propiedades/leads/usuarios) y datos de pago (Stripe Price ID, PayPal Plan ID, links). Marcar qué métodos de pago aceptás.
 
+## Verificación de visitantes (score de confiabilidad)
+Qué es: una revisión interna de confiabilidad de la persona que pide una visita, antes de confirmarla. Es **solo para tu equipo**: el visitante solo da su nombre y su cédula, **nunca participa del proceso ni recibe el resultado**.
+
+Cómo se activa: Equipo → tarjeta "Verificación de visitantes" (solo el propietario). Ahí prendés "Activar verificación", definís el **score mínimo** para confirmar, si querés **bloquear** la confirmación por debajo del mínimo (en ese caso confirmar pide un motivo que queda auditado), el **aviso por email** al agente, y el **texto de consentimiento** que el bot muestra al pedir la cédula (Ley 81 de 2019). Requisito técnico: el administrador debe cargar las claves `VERIFICATION_ENC_KEY` y `VERIFICATION_HASH_KEY` en el servidor.
+
+Cómo funciona:
+- Cuando el bot agenda una visita por WhatsApp/Instagram, pide nombre y cédula (con el consentimiento) y la cita nace en estado "Verificando". La cédula se guarda **cifrada**; en el panel siempre se ve enmascarada (`***-***-1234`) y nunca se le muestra al visitante.
+- Se calcula un score 0–100 y un nivel: 🟢 confiable, 🟡 revisar, 🔴 riesgo. Mira formato de cédula, teléfono, email, consistencia del nombre, historial en tu CRM (visitas/ausencias), listas de sanciones (OFAC/ONU) e Interpol, y la lista negra.
+- En la cita tenés "Ver informe": ahí ves el detalle por fuente y los botones "Confirmar visita" y "Reportar a lista negra". Si tenés el bloqueo activo y el score no llega al mínimo, confirmar te pide un motivo (queda auditado).
+- Lista negra: podés reportar a alguien (por cédula o teléfono) para tu agencia; una entrada "global" (compartida entre agencias) la aprueba el super-admin.
+- Los informes se borran solos a los 90 días.
+
+Buscar en prensa (opcional, con costo): si lo activás en la misma tarjeta, aparece un botón "Buscar en prensa" en el informe que busca menciones públicas en prensa y fuentes judiciales de Panamá sobre el nombre. Es solo informativo, **no cambia el score**, puede dar homónimos (requiere revisión humana) y tiene un cupo mensual (0 = desactivado).
+
 ## Asistente de ayuda (este bot)
 - Botón 💬 abajo a la derecha. Respondé dudas de cómo usar la app.
 
@@ -197,5 +211,6 @@ Aparece "Admin" en el menú si tu email está autorizado (variable ADMIN_EMAILS)
 - "Cambié el precio y no se ve en el landing": refrescá con Ctrl+Shift+R (el landing toma los precios del Admin).
 - "No me deja crear más propiedades/leads/usuarios": llegaste al límite de tu plan; mejoralo en Plan y facturación.
 - "Quiero conectar WhatsApp": configurá el Phone Number ID en Equipo → Configuración de canales.
+- "Quiero activar la verificación de visitantes": Equipo → tarjeta "Verificación de visitantes" (solo el propietario). El administrador tiene que cargar `VERIFICATION_ENC_KEY` y `VERIFICATION_HASH_KEY` en el servidor. El visitante nunca ve el resultado y la cédula queda cifrada (en pantalla se ve `***-***-1234`).
 - "Cómo creo un funnel": Funnels → Nuevo Funnel → seguí los pasos del asistente (palabra clave, perfiles, flujo, contexto, activar).
 - "Importé un link y trae pocas/ninguna foto o falla": algunos portales (MercadoLibre, ZonaProp) bloquean la importación automática del servidor porque detectan su IP. Para esos casos usá el **Importador de navegador**: en el modal de Nueva Propiedad, tocá "Importá desde tu navegador →". Arrastrás un botón ("Importar a AgentPro") a tu barra de marcadores; después abrís la propiedad en el portal y hacés clic en ese marcador → como corre en tu navegador (tu IP), no te bloquean y la propiedad entra con las fotos. Encuentra24 sí funciona con la importación normal por link.
