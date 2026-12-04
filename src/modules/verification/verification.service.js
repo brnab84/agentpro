@@ -220,7 +220,9 @@ export async function verifyForAppointment(tenantId, appointmentId, { cedulaRaw,
   // +nationalIdEnc: viene con select:false; lo necesitamos para re-verificar (decrypt).
   const lead = appt.leadId ? await Lead.findOne({ _id: appt.leadId, tenantId }).select('+nationalIdEnc') : null;
 
-  let raw = cedulaRaw;
+  // Solo usamos la cédula provista si es válida; si no (p. ej. vino redactada ***-***-1234 desde
+  // el modelo del chatbot), caemos a la cédula cifrada guardada en el lead.
+  let raw = cedulaRaw && normalizeCedula(cedulaRaw) !== null ? cedulaRaw : null;
   if (!raw && lead?.nationalIdEnc) {
     try { raw = decrypt(lead.nationalIdEnc); } catch { raw = null; }
   }
@@ -344,7 +346,16 @@ export async function listBlocklist(tenantId) {
   const entries = await Blocklist.find({
     $or: [{ reportedByTenant: tenantId }, { scope: 'global', approved: true }],
   }).sort({ createdAt: -1 }).lean();
-  return entries.map(blocklistView);
+  return entries.map((e) => {
+    const v = blocklistView(e);
+    // No revelar quién reportó/aprobó una entrada global de OTRO tenant (fuga de identidad cross-tenant).
+    if (String(e.reportedByTenant) !== String(tenantId)) {
+      delete v.reportedByTenant;
+      delete v.reportedByUser;
+      delete v.approvedBy;
+    }
+    return v;
+  });
 }
 
 // El tenant solo puede borrar entradas que él mismo reportó.

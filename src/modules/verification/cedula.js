@@ -53,6 +53,27 @@ export function isValidCedula(raw) {
   return normalizeCedula(raw) !== null;
 }
 
+// Pre-filtro de forma de cédula dentro de texto libre; normalizeCedula hace la validación real.
+const CEDULA_LIKE = /\b(?:PE|E|N|\d{1,2}(?:AV|PI)?)-\d{1,5}-\d{1,6}\b/gi;
+
+// Reemplaza cada cédula válida hallada en un texto por ***-***-<last4>. Se usa para NO persistir
+// la cédula en claro en transcripts de conversación (DB/UI). Devuelve el texto redactado.
+export function redactCedulas(text) {
+  if (typeof text !== 'string' || !text) return text;
+  return text.replace(CEDULA_LIKE, (m) => (normalizeCedula(m) !== null ? `***-***-${last4(m)}` : m));
+}
+
+// Primera cédula válida (forma canónica) encontrada en un texto libre, o null.
+export function findCedula(text) {
+  if (typeof text !== 'string' || !text) return null;
+  const matches = text.match(CEDULA_LIKE) || [];
+  for (const m of matches) {
+    const norm = normalizeCedula(m);
+    if (norm !== null) return norm;
+  }
+  return null;
+}
+
 // Últimos 4 dígitos (para enmascarar en la UI: ***-***-1234). Usa la forma normalizada si es válida.
 export function last4(raw) {
   const norm = normalizeCedula(raw);

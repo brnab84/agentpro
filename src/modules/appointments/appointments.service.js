@@ -36,11 +36,19 @@ export const create = async (tenantId, data) => {
     }
   }
 
-  // Si el tenant tiene verificación activa y hay cédula válida, la cita nace pendiente.
+  // Si el tenant tiene verificación activa y hay una cédula disponible (la provista ahora o la
+  // que el lead ya tiene guardada cifrada, p. ej. capturada por el bot), la cita nace pendiente.
   let willVerify = false;
-  if (normalizedCedula) {
+  if (apptData.leadId || normalizedCedula) {
     const tenant = await Tenant.findById(tenantId).select('verification').lean();
-    willVerify = !!tenant?.verification?.enabled;
+    if (tenant?.verification?.enabled) {
+      let hasCedula = !!normalizedCedula;
+      if (!hasCedula && apptData.leadId) {
+        const lead = await Lead.findOne({ _id: apptData.leadId, tenantId }).select('+nationalIdHash').lean();
+        hasCedula = !!lead?.nationalIdHash;
+      }
+      willVerify = hasCedula;
+    }
   }
   if (willVerify && !apptData.status) apptData.status = 'pending_verification';
 
