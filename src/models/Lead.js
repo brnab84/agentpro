@@ -21,6 +21,15 @@ const leadSchema = new mongoose.Schema(
     aiQualityScore: { type: Number, min: 0, max: 100, default: 0 },
     aiSummary: { type: String, trim: true },
     assignedTo: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    // ── Verificación de visitantes ─────────────────────────────────────────────
+    // nombre legal informado (distinto de `name`, que puede ser el alias de WhatsApp)
+    fullName: { type: String, trim: true },
+    nationalIdEnc: { type: String },                 // cédula cifrada (AES-256-GCM) — nunca en texto plano
+    nationalIdHash: { type: String, index: true },   // HMAC-SHA256 — búsqueda y lista negra
+    nationalIdLast4: { type: String, trim: true },   // últimos 4 dígitos para enmascarar en la UI
+    trustScore: { type: Number, min: 0, max: 100, default: null },
+    trustLevel: { type: String, enum: ['green', 'yellow', 'red', null], default: null },
+    lastVerificationAt: { type: Date, default: null },
   },
   { timestamps: true },
 );
