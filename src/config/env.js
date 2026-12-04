@@ -7,7 +7,7 @@ for (const key of required) {
   if (!process.env[key]) throw new Error(`Missing env var: ${key}`);
 }
 
-export const APP_VERSION = '3.39.0'; // feat: verificación — sanciones OFAC/ONU + Interpol + job diario (Fase 2)
+export const APP_VERSION = '3.40.0'; // feat: verificación — chatbot con tool use + request_visit + consentimiento (Fase 3)
 
 export const env = {
   port:                 Number(process.env.PORT) || 3000,

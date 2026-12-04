@@ -52,8 +52,15 @@ export async function handleIncomingMessage({ tenantId, channel, externalId, dis
     return null;
   }
 
-  // Generate chatbot reply
-  const reply = await generateChatbotReply(conv.messages.slice(0, -1), text);
+  // Generate chatbot reply (tool use habilitado: puede agendar visitas con verificación).
+  // El tenantId/leadId van por ctx, nunca desde el texto del modelo.
+  const tenant = await Tenant.findById(tenantId).select('verification').lean();
+  const reply = await generateChatbotReply(conv.messages.slice(0, -1), text, {
+    tenantId,
+    leadId: lead._id,
+    displayName: lead.name,
+    verification: tenant?.verification || {},
+  });
   conv.messages.push({ role: 'assistant', content: reply });
   await conv.save();
 
